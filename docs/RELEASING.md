@@ -1,6 +1,6 @@
 # План сборки, проверки и выпуска
 
-Целевой репозиторий — [Visasid/Bumble-Shield-Launcher](https://github.com/Visasid/Bumble-Shield-Launcher). Этап 0 содержит документацию. Команды и workflow ниже проектируются для этапов 1 и 7.
+Целевой репозиторий — [Visasid/Bumble-Shield-Launcher](https://github.com/Visasid/Bumble-Shield-Launcher). В проекте действует матрица сборок GitHub Actions. Публикация официального релиза запланирована на этап 7.
 
 ## Матрица
 
@@ -11,11 +11,29 @@
 | macOS Intel | macOS runner, `x86_64-apple-darwin` | x86-64 DMG и соответствующий подписанный `.app.tar.gz` | Проверка на Intel Mac. Успешная сборка на хосте ARM подтверждает только компиляцию Intel-цели |
 | Linux x86-64 | Ubuntu runner выбранной базовой версии, WebKitGTK 4.1, GTK, зависимости AppImage и DEB | AppImage, DEB, подпись AppImage | Запуск AppImage, установка DEB, проверка зависимостей, интеграции с системным хранилищем и Flatpak Prism |
 
-Для первого выпуска запланированы две отдельные сборки macOS. Доступность runner по архитектуре и минимальные поддерживаемые версии ОС закрепить на этапе 1. Обновление DEB учитывать как отдельный канал доставки через пакетный менеджер или загрузку нового DEB. Подмена установленного DEB файлом AppImage недопустима. [Сборка в GitHub Actions](https://v2.tauri.app/distribute/pipelines/github/) · [Артефакты Tauri Updater](https://v2.tauri.app/plugin/updater/)
+Для первого выпуска запланированы две отдельные сборки macOS. Матрица использует Windows 2025, macOS 15 для ARM и Intel и Ubuntu 24.04. Минимальные версии ОС для конечных пользователей определяются отдельными проверками установки. Обновление DEB учитывать как отдельный канал доставки через пакетный менеджер или загрузку нового DEB. Подмена установленного DEB файлом AppImage недопустима. [Сборка в GitHub Actions](https://v2.tauri.app/distribute/pipelines/github/) · [Артефакты Tauri Updater](https://v2.tauri.app/plugin/updater/)
 
-## Локальные команды после этапа 1
+## Локальная разработка и сборка
 
-Предлагаемые общие точки входа — `npm ci`, `npm run tauri -- dev`, `npm run tauri -- build`. В `package.json` этап 1 добавит сценарий `tauri` и зафиксирует CLI в lock-файле. На Windows предполагается `npm run tauri -- build --target x86_64-pc-windows-msvc --bundles nsis`. На macOS — аналогичная команда с `--target aarch64-apple-darwin --bundles dmg` или `--target x86_64-apple-darwin --bundles dmg`. На Linux — `--target x86_64-unknown-linux-gnu --bundles appimage,deb`. Точные зависимости и команды зафиксировать после первых нативных сборок.
+Установить Node.js 24, Rust и системные пакеты по инструкции Tauri. На Windows требуются MSVC и WebView2, на macOS — Xcode Command Line Tools, на Linux — WebKitGTK 4.1, GTK и зависимости упаковки. [Требования Tauri](https://v2.tauri.app/start/prerequisites/)
+
+```sh
+npm ci
+npm run tauri -- dev
+cargo test --locked -p bumble-portal
+cargo test --locked -p bumble-portal reads_live_catalog -- --ignored
+```
+
+Команда с `reads_live_catalog` проверяет действующий API. Для нативной упаковки запускайте на соответствующей ОС:
+
+| Цель | Команда |
+|---|---|
+| Windows x64 | `npm run tauri -- build --target x86_64-pc-windows-msvc --bundles nsis` |
+| Apple Silicon | `npm run tauri -- build --target aarch64-apple-darwin --bundles dmg` |
+| Intel Mac | `npm run tauri -- build --target x86_64-apple-darwin --bundles dmg` |
+| Linux x64 | `npm run tauri -- build --target x86_64-unknown-linux-gnu --bundles appimage,deb` |
+
+Выходные файлы находятся в `target/<target>/release/bundle/`. Workflow запускается для pull request, при обновлении `main` и вручную. Установщики доступны в артефактах соответствующего запуска в течение семи дней. Проверку запуска установленных приложений выполняют отдельно.
 
 ## Теги и один общий релиз
 

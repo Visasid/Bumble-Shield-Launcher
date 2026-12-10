@@ -1,0 +1,29 @@
+import react from "@vitejs/plugin-react";
+import { readFileSync } from "node:fs";
+import { globalAgent } from "node:https";
+import { defineConfig, type ProxyOptions } from "vite";
+
+const site = "https://bumbles.mooo.com";
+const portalProxy: Record<string, ProxyOptions> = {
+  "^/api/v1/(releases|seasons)$": {
+    target: site,
+    agent: globalAgent,
+    changeOrigin: true,
+    proxyTimeout: 10_000,
+    timeout: 12_000,
+  },
+};
+
+export default defineConfig({
+  plugins: [react()],
+  define: { __APP_VERSION__: JSON.stringify(JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")).version) },
+  server: {
+    port: 3000,
+    strictPort: true,
+    proxy: portalProxy,
+    watch: { ignored: ["**/src-tauri/**", "**/crates/**", "**/target/**"] },
+  },
+  preview: { port: 3000, strictPort: true, proxy: portalProxy },
+  envPrefix: ["VITE_", "TAURI_ENV_"],
+  clearScreen: false,
+});
