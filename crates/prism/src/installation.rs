@@ -236,6 +236,12 @@ pub struct Component {
     version: String,
 }
 
+impl Component {
+    pub(crate) fn matches(&self, loader: (&str, &str)) -> bool {
+        (self.uid.as_str(), self.version.as_str()) == loader
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Pack {
@@ -243,19 +249,41 @@ struct Pack {
     components: Vec<Component>,
 }
 
-pub(crate) fn scan(data_dir: &Path, override_dir: Option<&Path>) -> io::Result<Vec<Instance>> {
+fn configured_roots(data_dir: &Path) -> io::Result<Vec<PathBuf>> {
     let config = read_limited(&data_dir.join("prismlauncher.cfg"))?;
     let settings = config.as_deref().unwrap_or_default();
-    let mut roots = Vec::new();
     let primary = ini_value(settings, "InstanceDir")
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "instances".into());
-    let mut additional = Vec::new();
+    let mut locations = vec![data_dir.join(primary)];
     if let Some(paths) = ini_value(settings, "AdditionalInstanceDirs").filter(|s| !s.is_empty()) {
-        additional = serde_json::from_str::<Vec<String>>(&paths).map_err(io::Error::other)?;
+        let paths = serde_json::from_str::<Vec<String>>(&paths).map_err(io::Error::other)?;
+        locations.extend(paths.into_iter().map(|path| data_dir.join(path)));
     }
-    for path in std::iter::once(primary).chain(additional) {
-        let path = data_dir.join(path);
+    Ok(locations)
+}
+
+pub(crate) fn install_root(data_dir: &Path, requested: Option<&Path>) -> io::Result<PathBuf> {
+    let roots = configured_roots(data_dir)?;
+    if let Some(requested) = requested {
+        let resolved = dunce::canonicalize(requested)?;
+        if !roots
+            .iter()
+            .any(|root| dunce::canonicalize(root).is_ok_and(|path| path == resolved))
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "unregistered instance directory",
+            ));
+        }
+        return Ok(resolved);
+    }
+    dunce::canonicalize(&roots[0])
+}
+
+pub(crate) fn scan(data_dir: &Path, override_dir: Option<&Path>) -> io::Result<Vec<Instance>> {
+    let mut roots = Vec::new();
+    for path in configured_roots(data_dir)? {
         match dunce::canonicalize(&path) {
             Ok(path) if !roots.contains(&path) => roots.push(path),
             Ok(_) => {}
@@ -334,7 +362,7 @@ fn read_instance(entry: fs::DirEntry, configured: bool) -> Option<Instance> {
     Some(Instance {
         id,
         name,
-        game_dirs: [".minecraft", "minecraft"]
+        game_dirs: ["minecraft", ".minecraft"]
             .into_iter()
             .filter_map(|folder| dunce::canonicalize(path.join(folder)).ok())
             .filter(|folder| folder.is_dir() && folder.parent() == Some(&path))

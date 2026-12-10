@@ -350,3 +350,10 @@ button:focus-visible, a:focus-visible, section:focus-visible {
 .play { color: #321923; background: #ff8774; border-color: #ffab97; }
 .play:not(:disabled):hover { background: #ffa590; }
 .text-button:disabled { opacity: .55; cursor: default; }
+
+.pack-operation { margin-bottom: 16px; }
+.pack-operation > p, .pack-status { color: var(--muted); font-size: 13px; }
+.pack-button { margin-top: 10px; }
+.pack-status { display: grid; gap: 8px; }
+.pack-status progress { width: 100%; accent-color: var(--accent); }
+.pack-notice { display: flex; align-items: center; gap: 8px; margin-top: 9px; }

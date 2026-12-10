@@ -18,6 +18,8 @@ pub struct Release {
     pub published_at: String,
     pub download_url: String,
     pub lite_download_url: Option<String>,
+    pub manifest_url: Option<String>,
+    pub lite_manifest_url: Option<String>,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -94,6 +96,10 @@ impl PortalClient {
 
     pub async fn catalog(&self) -> Result<Catalog, CatalogError> {
         self.catalog_at(ORIGIN).await
+    }
+
+    pub async fn releases(&self) -> Result<Releases, CatalogError> {
+        self.get(ORIGIN, "/api/v1/releases").await
     }
 
     async fn catalog_at(&self, origin: &str) -> Result<Catalog, CatalogError> {

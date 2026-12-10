@@ -1,0 +1,240 @@
+use std::sync::{
+    atomic::{AtomicBool, AtomicU64, Ordering},
+    Arc, Mutex,
+};
+
+use bumble_distribution::{Distributor, Error, Plan, Progress, Summary};
+use bumble_portal::PortalClient;
+use bumble_prism::{Binding, Channel, ManagedRelease, Manager, Variant};
+use serde::Serialize;
+use tauri::{ipc::Channel as Events, AppHandle, Manager as _};
+
+type Failure = String;
+type Result<T> = std::result::Result<T, Failure>;
+
+#[derive(Default)]
+struct Jobs {
+    active: Option<Arc<AtomicBool>>,
+    prepared: Option<Prepared>,
+}
+
+pub struct Service {
+    distribution: Distributor,
+    jobs: Arc<Mutex<Jobs>>,
+    next_id: AtomicU64,
+}
+
+struct Prepared {
+    id: u64,
+    plan: Plan,
+    title: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Preview {
+    id: u64,
+    #[serde(flatten)]
+    summary: Summary,
+}
+
+struct Operation {
+    jobs: Arc<Mutex<Jobs>>,
+    cancelled: Arc<AtomicBool>,
+}
+
+impl Drop for Operation {
+    fn drop(&mut self) {
+        if let Ok(mut jobs) = self.jobs.lock() {
+            jobs.active = None;
+        }
+    }
+}
+
+impl Service {
+    pub fn new(distribution: Distributor) -> Self {
+        Self {
+            distribution,
+            jobs: Arc::new(Mutex::new(Jobs::default())),
+            next_id: AtomicU64::new(1),
+        }
+    }
+
+    fn begin(&self) -> Result<Operation> {
+        let mut jobs = self.jobs.lock().map_err(|_| failure(Error::Storage))?;
+        if jobs.active.is_some() {
+            return Err(failure(Error::Busy));
+        }
+        let cancelled = Arc::new(AtomicBool::new(false));
+        jobs.active = Some(cancelled.clone());
+        Ok(Operation {
+            jobs: self.jobs.clone(),
+            cancelled,
+        })
+    }
+}
+
+fn failure<T: Serialize>(value: T) -> Failure {
+    serde_json::to_value(value)
+        .ok()
+        .and_then(|value| value.as_str().map(ToOwned::to_owned))
+        .unwrap_or_else(|| "storage".into())
+}
+
+#[tauri::command]
+pub async fn plan_pack(
+    app: AppHandle,
+    channel: Channel,
+    variant: Variant,
+    release_id: u64,
+) -> Result<Preview> {
+    let service = app.state::<Service>();
+    let op = service.begin()?;
+    service
+        .jobs
+        .lock()
+        .map_err(|_| failure(Error::Storage))?
+        .prepared = None;
+    let releases = app
+        .state::<PortalClient>()
+        .releases()
+        .await
+        .map_err(|_| failure(Error::Network))?;
+    let release = match channel {
+        Channel::Regular => releases.regular,
+        Channel::Eternal => releases.eternal,
+    }
+    .filter(|release| release.id == release_id)
+    .ok_or_else(|| failure(Error::Unavailable))?;
+    let verified = service
+        .distribution
+        .manifest(&release, variant)
+        .await
+        .map_err(failure)?;
+    let id = service.next_id.fetch_add(1, Ordering::Relaxed);
+    let distributor = service.distribution.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let manifest = verified.manifest();
+        let target = app
+            .state::<Mutex<Manager>>()
+            .lock()
+            .map_err(|_| failure(Error::Storage))?
+            .install_target(
+                channel,
+                variant,
+                &manifest.minecraft_version,
+                (&manifest.loader.uid, &manifest.loader.version),
+            )
+            .map_err(failure)?;
+        let plan = distributor
+            .plan(target, verified, &op.cancelled)
+            .map_err(failure)?;
+        let summary = plan.summary().clone();
+        op.jobs
+            .lock()
+            .map_err(|_| failure(Error::Storage))?
+            .prepared = Some(Prepared {
+            id,
+            plan,
+            title: release.title,
+        });
+        Ok(Preview { id, summary })
+    })
+    .await
+    .map_err(|_| failure(Error::Storage))?
+}
+
+#[tauri::command]
+pub async fn apply_pack(app: AppHandle, id: u64, progress: Events<Progress>) -> Result<()> {
+    let service = app.state::<Service>();
+    let operation = service.begin()?;
+    let Prepared { plan, title, .. } = service
+        .jobs
+        .lock()
+        .map_err(|_| failure(Error::Storage))?
+        .prepared
+        .take()
+        .filter(|value| value.id == id)
+        .ok_or_else(|| failure(Error::ContextChanged))?;
+    let distributor = service.distribution.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let manifest = plan.release.manifest();
+        let state = app.state::<Mutex<Manager>>();
+        let current = state
+            .lock()
+            .map_err(|_| failure(Error::Storage))?
+            .install_target(
+                manifest.channel,
+                manifest.variant_id,
+                &manifest.minecraft_version,
+                (&manifest.loader.uid, &manifest.loader.version),
+            )
+            .map_err(failure)?;
+        if current != plan.target {
+            return Err(failure(Error::ContextChanged));
+        }
+        let mut last_event = None;
+        let path = tauri::async_runtime::block_on(distributor.install(
+            &plan,
+            &title,
+            &operation.cancelled,
+            |event| {
+                if event.stage != "downloading"
+                    || last_event
+                        .is_none_or(|last: std::time::Instant| last.elapsed().as_millis() >= 100)
+                {
+                    let _ = progress.send(event);
+                    last_event = Some(std::time::Instant::now());
+                }
+            },
+        ))
+        .map_err(failure)?;
+        let binding = Binding {
+            channel: manifest.channel,
+            variant: manifest.variant_id,
+            release_id: manifest.release_id,
+            data_dir: plan.target.data_dir.clone(),
+            instance_path: path.clone(),
+            managed_release: Some(ManagedRelease {
+                pack_id: manifest.pack_id.clone(),
+                sequence: manifest.sequence,
+                manifest_hash: plan.release.digest().into(),
+            }),
+        };
+        let manager = state.lock().map_err(|_| failure(Error::Storage))?;
+        manager
+            .register_managed(&path, &plan.target, binding)
+            .map_err(|_| "registration_failed".to_owned())
+    })
+    .await
+    .map_err(|_| failure(Error::Storage))?
+}
+
+#[tauri::command]
+pub fn cancel_pack(service: tauri::State<'_, Service>) -> Result<()> {
+    if let Some(cancelled) = service
+        .jobs
+        .lock()
+        .map_err(|_| failure(Error::Storage))?
+        .active
+        .as_ref()
+    {
+        cancelled.store(true, Ordering::Relaxed);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn rollback_pack(app: AppHandle, channel: Channel, variant: Variant) -> Result<()> {
+    let operation = app.state::<Service>().begin()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let _operation = operation;
+        app.state::<Mutex<Manager>>()
+            .lock()
+            .map_err(|_| failure(Error::Storage))?
+            .rollback_pack(channel, variant)
+            .map_err(failure)
+    })
+    .await
+    .map_err(|_| failure(Error::Storage))?
+}

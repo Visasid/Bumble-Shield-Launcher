@@ -4,6 +4,7 @@ use bumble_portal::{Catalog, CatalogError, PortalClient};
 use std::sync::Mutex;
 use tauri::{Manager, State};
 
+mod packs;
 mod prism;
 
 #[tauri::command]
@@ -19,12 +20,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .setup(|app| {
             let settings = app.path().app_config_dir()?.join("prism.json");
             app.manage(Mutex::new(bumble_prism::Manager::new(settings)));
+            let objects = app.path().app_cache_dir()?.join("pack-objects");
+            let distribution = bumble_distribution::Distributor::new(objects)
+                .map_err(|_| std::io::Error::other("Could not initialize the download client"))?;
+            app.manage(packs::Service::new(distribution));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             read_catalog,
             prism::prism_snapshot,
-            prism::prism_action
+            prism::prism_action,
+            packs::plan_pack,
+            packs::apply_pack,
+            packs::cancel_pack,
+            packs::rollback_pack
         ])
         .run(tauri::generate_context!())?;
     Ok(())

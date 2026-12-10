@@ -1,0 +1,24 @@
+[package]
+name = "bumble-distribution"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+base64 = "0.22"
+bumble-portal = { path = "../portal" }
+bumble-prism = { path = "../prism" }
+ed25519-dalek = { version = "2", features = ["pkcs8", "pem"] }
+dunce = "1"
+fs2 = "0.4"
+hex = "0.4"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tempfile = "3"
+tokio = { version = "1", features = ["fs", "io-util", "rt", "time"] }
+unicode-normalization = "0.1"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "net"] }

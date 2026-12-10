@@ -8,6 +8,7 @@ import { ExternalLink } from "./components/ExternalLink";
 import { portalUrl, readCatalog, site, type Catalog, type Channel, type Release, type SeasonTheme } from "./portal";
 
 import serverIcon from "./assets/server-icon.png";
+import { usePackOperation, type PackSelection } from "./components/PackOperation";
 import { PlayButton, PrismPage } from "./components/PrismPage";
 import { boundInstances, usePrism, type Prism } from "./prism";
 
@@ -67,15 +68,18 @@ function SeasonIcon({ season, channel }: { season?: SeasonTheme; channel: Channe
   );
 }
 
-function ReleaseCard({ channel, release, season, onOpenError, prism }: {
+function ReleaseCard({ channel, release, season, onOpenError, prism, onPrepare, packBusy }: {
   channel: Channel;
   release: Release | null;
   season?: SeasonTheme;
   onOpenError: () => void;
   prism: Prism;
+  onPrepare: (selection: PackSelection) => void;
+  packBusy: boolean;
 }) {
   const download = portalUrl(release?.downloadUrl ?? null, "download");
   const lite = portalUrl(release?.liteDownloadUrl ?? null, "download");
+  const installed = boundInstances(prism, channel);
   return (
     <article className={`release-card ${channel}`}>
       <header className="release-head">
@@ -93,9 +97,21 @@ function ReleaseCard({ channel, release, season, onOpenError, prism }: {
             <div><dt>Опубликовано</dt><dd>{formatDate(release.publishedAt)}</dd></div>
           </dl>
           <div className="release-actions">
-            {boundInstances(prism, channel).map(({ binding, instance }) => (
+            {installed.map(({ binding, instance }) => (
               <PlayButton key={binding.variant} prism={prism} instance={instance} variant={binding.variant} />
             ))}
+            {prism.native && release.manifestUrl && (
+              <button type="button" className="button quiet" disabled={packBusy}
+                onClick={() => onPrepare({ channel, variant: "standard", releaseId: release.id, title: release.title })}>
+                {installed.some(({ binding }) => binding.variant === "standard") ? "Проверить сборку" : "Установить"}
+              </button>
+            )}
+            {prism.native && release.liteManifestUrl && (
+              <button type="button" className="button quiet" disabled={packBusy}
+                onClick={() => onPrepare({ channel, variant: "lite", releaseId: release.id, title: release.title })}>
+                {installed.some(({ binding }) => binding.variant === "lite") ? "Проверить Lite" : "Установить Lite"}
+              </button>
+            )}
             {download && (
               <ExternalLink href={download} className="button download" onErrorOpening={onOpenError}>
                 <ArrowDownToLine size={17} /> Скачать архив
@@ -117,6 +133,7 @@ function ReleaseCard({ channel, release, season, onOpenError, prism }: {
 export function App() {
   const [page, setPage] = useState<Page>("overview");
   const prism = usePrism(page !== "seasons");
+  const packs = usePackOperation(() => void prism.refresh());
   const [state, setState] = useState<CatalogState>({ kind: "loading" });
   const [reload, setReload] = useState(0);
   const [openError, setOpenError] = useState(false);
@@ -178,6 +195,7 @@ export function App() {
           </div>}
         </header>
 
+        {packs.panel}
         {prism.error && <p className="banner" role="alert"><CircleAlert size={18} /> {prism.error}</p>}
         {openError && <p className="banner" role="alert"><CircleAlert size={18} /> Не удалось открыть системный браузер.</p>}
 
@@ -207,8 +225,8 @@ export function App() {
 
               {catalog ? (
                 <div className="release-grid">
-                  <ReleaseCard channel="regular" release={catalog.releases.regular} season={releaseSeason} onOpenError={showOpenError} prism={prism} />
-                  <ReleaseCard channel="eternal" release={catalog.releases.eternal} season={catalog.seasons.eternal} onOpenError={showOpenError} prism={prism} />
+                  <ReleaseCard channel="regular" release={catalog.releases.regular} season={releaseSeason} onOpenError={showOpenError} prism={prism} onPrepare={packs.prepare} packBusy={packs.busy} />
+                  <ReleaseCard channel="eternal" release={catalog.releases.eternal} season={catalog.seasons.eternal} onOpenError={showOpenError} prism={prism} onPrepare={packs.prepare} packBusy={packs.busy} />
                 </div>
               ) : (
                 <>
@@ -224,7 +242,7 @@ export function App() {
             </section>
           </>
         ) : page === "prism" ? (
-          <PrismPage prism={prism} catalog={catalog} onOpenError={showOpenError} />
+          <PrismPage prism={prism} catalog={catalog} onOpenError={showOpenError} onRollback={packs.rollback} packBusy={packs.busy} />
         ) : (
           <section className="section seasons-page" aria-labelledby="seasons-heading">
             <button type="button" className="text-button back" onClick={() => setPage("overview")}>

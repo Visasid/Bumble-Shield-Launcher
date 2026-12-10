@@ -67,7 +67,7 @@ jobs:
         run: rustup override set 1.100.1
       - run: npm ci
       - run: cargo fmt --all -- --check
-      - run: cargo test --locked -p bumble-portal -p bumble-prism --target ${{ matrix.target }}
+      - run: cargo test --locked -p bumble-portal -p bumble-prism -p bumble-distribution --target ${{ matrix.target }}
       - run: npm run tauri -- build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
       - name: Verify the two Linux installers
         if: runner.os == 'Linux'

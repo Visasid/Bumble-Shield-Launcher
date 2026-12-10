@@ -146,7 +146,7 @@ fn wait_for_args(path: &Path) -> String {
 fn observes_a_process_in_the_actual_game_directory() {
     let (temporary, _, first, mut manager) = fixture();
     let java = temporary.path().join("java");
-    fs::copy("/bin/sleep", &java).unwrap();
+    std::os::unix::fs::symlink("/bin/sleep", &java).unwrap();
     let mut child = std::process::Command::new(java)
         .arg("10")
         .current_dir(first.join("minecraft"))
@@ -161,5 +161,54 @@ fn observes_a_process_in_the_actual_game_directory() {
     assert_ne!(
         manager.snapshot().unwrap().instances[0].game_state,
         GameState::Running
+    );
+}
+
+#[test]
+fn registers_new_instance_and_rolls_back_binding_without_touching_either_version() {
+    let (_temporary, _, first, manager) = fixture();
+    manager
+        .bind(&first, Channel::Regular, Variant::Standard, 7)
+        .unwrap();
+    let expected = manager
+        .install_target(
+            Channel::Regular,
+            Variant::Standard,
+            "1.21.1",
+            ("net.neoforged", "21.1.216"),
+        )
+        .unwrap();
+    let second = instance(first.parent().unwrap(), "Обновление");
+    let new = Binding {
+        channel: Channel::Regular,
+        variant: Variant::Standard,
+        release_id: 8,
+        data_dir: expected.data_dir.clone(),
+        instance_path: second.clone(),
+        managed_release: Some(ManagedRelease {
+            pack_id: "fixture".into(),
+            sequence: 8,
+            manifest_hash: "hash".into(),
+        }),
+    };
+    manager
+        .register_managed(&second, &expected, new.clone())
+        .unwrap();
+    assert_eq!(
+        manager.register_managed(&second, &expected, new),
+        Err(Error::ContextChanged)
+    );
+    assert_eq!(manager.load().unwrap().bindings[0].instance_path, second);
+    manager
+        .rollback_pack(Channel::Regular, Variant::Standard)
+        .unwrap();
+    assert_eq!(manager.load().unwrap().bindings[0].instance_path, first);
+    assert_eq!(
+        fs::read_to_string(first.join("mmc-pack.json")).unwrap(),
+        PACK
+    );
+    assert_eq!(
+        fs::read_to_string(second.join("mmc-pack.json")).unwrap(),
+        PACK
     );
 }

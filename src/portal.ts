@@ -15,6 +15,8 @@ export interface Release {
   publishedAt: string;
   downloadUrl: string;
   liteDownloadUrl: string | null;
+  manifestUrl?: string | null;
+  liteManifestUrl?: string | null;
 }
 
 export interface SeasonTheme {

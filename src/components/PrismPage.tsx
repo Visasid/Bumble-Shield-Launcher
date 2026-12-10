@@ -27,10 +27,12 @@ export function PlayButton({ prism, instance, variant }: { prism: Prism; instanc
   );
 }
 
-export function PrismPage({ prism, catalog, onOpenError }: {
+export function PrismPage({ prism, catalog, onOpenError, onRollback, packBusy }: {
   prism: Prism;
   catalog?: Catalog;
   onOpenError: () => void;
+  onRollback: (channel: Channel, variant: Variant) => void;
+  packBusy: boolean;
 }) {
   const { data, busy, native, refresh } = prism;
   if (!native) {
@@ -104,6 +106,14 @@ export function PrismPage({ prism, catalog, onOpenError }: {
           ))}
         </div>
       )}
+      {data?.rollback.filter((binding) => binding.dataDir === profile?.dataDir
+        && data.instances.some((instance) => instance.path === binding.instancePath && instance.launchable)).map((binding) => (
+        <div key={`${binding.channel}:${binding.variant}`} className="instance-binding">
+          <span>{channelLabels[binding.channel]} сборка{binding.variant === "lite" ? " · Lite" : ""} · предыдущий экземпляр, выпуск {binding.releaseId}</span>
+          <button type="button" className="button quiet" disabled={packBusy}
+            onClick={() => onRollback(binding.channel, binding.variant)}>Вернуть привязку</button>
+        </div>
+      ))}
       {data?.bindings.some(({ instancePath, dataDir }) => dataDir !== profile?.dataDir || !data.instances.some((instance) => instance.path === instancePath)) && (
         <p className="prism-note">Часть привязок относится к экземплярам вне текущего списка.</p>
       )}

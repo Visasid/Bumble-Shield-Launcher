@@ -27,6 +27,7 @@ export interface Binding {
   channel: Channel;
   variant: Variant;
   releaseId: number;
+  managedRelease?: { packId: string; sequence: number; manifestHash: string } | null;
   dataDir: string;
   instancePath: string;
 }
@@ -38,6 +39,7 @@ interface Snapshot {
   installation: { executable: string; dataDir: string; flatpak: boolean } | null;
   instances: Instance[];
   bindings: Binding[];
+  rollback: Binding[];
   overrides: Locations;
   scanFailed: boolean;
 }

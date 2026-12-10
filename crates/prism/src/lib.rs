@@ -9,7 +9,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use installation::{read_limited, scan};
+use installation::{install_root, read_limited, scan};
 pub use installation::{resolve_executable, Component, Installation, Instance, Overrides};
 use processes::JavaProcesses;
 use serde::{Deserialize, Serialize};
@@ -30,7 +30,7 @@ pub enum Variant {
     Lite,
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Binding {
     pub channel: Channel,
@@ -38,6 +38,25 @@ pub struct Binding {
     pub release_id: u64,
     pub data_dir: PathBuf,
     pub instance_path: PathBuf,
+    #[serde(default)]
+    pub managed_release: Option<ManagedRelease>,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ManagedRelease {
+    pub pack_id: String,
+    pub sequence: u64,
+    pub manifest_hash: String,
+}
+
+#[derive(Clone, Eq, PartialEq)]
+pub struct InstallTarget {
+    pub data_dir: PathBuf,
+    pub root: PathBuf,
+    pub previous: Option<Binding>,
+    pub source_game_dir: Option<PathBuf>,
+    pub source_matches_components: bool,
 }
 
 #[derive(Clone, Default, Deserialize, Serialize)]
@@ -45,6 +64,7 @@ pub struct Binding {
 struct Settings {
     overrides: Overrides,
     bindings: Vec<Binding>,
+    rollback: Vec<Binding>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
@@ -72,6 +92,7 @@ pub struct Snapshot {
     bindings: Vec<Binding>,
     overrides: Overrides,
     scan_failed: bool,
+    rollback: Vec<Binding>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
@@ -82,6 +103,7 @@ pub enum Error {
     MissingInstallation,
     MissingInstance,
     InstanceUnavailable,
+    ContextChanged,
     AlreadyRunning,
     Spawn,
 }
@@ -199,6 +221,7 @@ impl Manager {
             bindings: settings.bindings,
             overrides: settings.overrides,
             scan_failed,
+            rollback: settings.rollback,
         })
     }
 
@@ -332,6 +355,7 @@ impl Manager {
                 release_id,
                 data_dir,
                 instance_path: instance.path,
+                managed_release: None,
             });
             Ok(())
         })
@@ -342,6 +366,132 @@ impl Manager {
             settings
                 .bindings
                 .retain(|binding| binding.channel != channel || binding.variant != variant);
+            Ok(())
+        })
+    }
+
+    pub fn install_target(
+        &self,
+        channel: Channel,
+        variant: Variant,
+        minecraft: &str,
+        loader: (&str, &str),
+    ) -> Result<InstallTarget, Error> {
+        Self::target(&self.load()?, channel, variant, minecraft, loader)
+    }
+
+    fn target(
+        settings: &Settings,
+        channel: Channel,
+        variant: Variant,
+        minecraft: &str,
+        loader: (&str, &str),
+    ) -> Result<InstallTarget, Error> {
+        let profile = Self::installation(settings)?;
+        let data_dir = canonical_dir(&profile.data_dir)?;
+        let root = install_root(&data_dir, settings.overrides.instances_dir.as_deref())
+            .map_err(|_| Error::InstanceUnavailable)?;
+        let previous = settings
+            .bindings
+            .iter()
+            .find(|binding| {
+                binding.channel == channel
+                    && binding.variant == variant
+                    && binding.data_dir == data_dir
+            })
+            .cloned();
+        let alternate = settings
+            .bindings
+            .iter()
+            .find(|binding| binding.channel == channel && binding.data_dir == data_dir);
+        let source = previous
+            .as_ref()
+            .or(alternate)
+            .and_then(|binding| Self::instance(settings, &profile, &binding.instance_path).ok())
+            .filter(|instance| instance.launchable);
+        let source_matches_components = source.as_ref().is_some_and(|instance| {
+            instance.minecraft.as_deref() == Some(minecraft)
+                && instance.loaders.len() == 1
+                && instance.loaders[0].matches(loader)
+        });
+        let source_game_dir = source.and_then(|instance| instance.game_dirs.into_iter().next());
+        Ok(InstallTarget {
+            data_dir,
+            root,
+            previous,
+            source_game_dir,
+            source_matches_components,
+        })
+    }
+
+    pub fn register_managed(
+        &self,
+        instance_path: &Path,
+        expected: &InstallTarget,
+        binding: Binding,
+    ) -> Result<(), Error> {
+        self.update(|settings| {
+            let live = Self::target(settings, binding.channel, binding.variant, "", ("", ""))?;
+            if live.data_dir != expected.data_dir
+                || live.root != expected.root
+                || live.previous != expected.previous
+            {
+                return Err(Error::ContextChanged);
+            }
+            let profile = Self::installation(settings)?;
+            let instance = Self::instance(settings, &profile, instance_path)?;
+            if !instance.launchable
+                || binding.data_dir != live.data_dir
+                || binding.instance_path != instance.path
+            {
+                return Err(Error::InstanceUnavailable);
+            }
+            if let Some(previous) = live
+                .previous
+                .filter(|previous| previous.instance_path != instance_path)
+            {
+                settings.rollback.retain(|row| !same_slot(row, &binding));
+                settings.rollback.push(previous);
+            }
+            settings
+                .bindings
+                .retain(|row| !same_slot(row, &binding) && row.instance_path != instance_path);
+            settings.bindings.push(binding);
+            Ok(())
+        })
+    }
+
+    pub fn rollback_pack(&self, channel: Channel, variant: Variant) -> Result<(), Error> {
+        self.update(|settings| {
+            let profile = Self::installation(settings)?;
+            let previous = settings
+                .rollback
+                .iter()
+                .find(|row| {
+                    row.channel == channel
+                        && row.variant == variant
+                        && row.data_dir == profile.data_dir
+                })
+                .cloned()
+                .ok_or(Error::MissingInstance)?;
+            if !Self::instance(settings, &profile, &previous.instance_path)?.launchable {
+                return Err(Error::InstanceUnavailable);
+            }
+            if settings.bindings.iter().any(|row| {
+                !same_slot(row, &previous) && row.instance_path == previous.instance_path
+            }) {
+                return Err(Error::ContextChanged);
+            }
+            settings.rollback.retain(|row| !same_slot(row, &previous));
+            if let Some(current) = settings
+                .bindings
+                .iter()
+                .find(|row| same_slot(row, &previous))
+            {
+                settings.rollback.push(current.clone());
+            }
+            settings.bindings.retain(|row| !same_slot(row, &previous));
+            settings.bindings.push(previous);
             Ok(())
         })
     }
@@ -365,6 +515,10 @@ impl Manager {
             GameState::NotObserved
         }
     }
+}
+
+fn same_slot(left: &Binding, right: &Binding) -> bool {
+    left.channel == right.channel && left.variant == right.variant
 }
 
 fn canonical_dir(path: &Path) -> Result<PathBuf, Error> {
