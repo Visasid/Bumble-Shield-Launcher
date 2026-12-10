@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  ArrowRight, ArrowUpRight, Box, CalendarDays, Check, ChevronRight, CircleAlert,
+  ArrowRight, ArrowUpRight, Box, CalendarDays, Check, CircleAlert,
   Gamepad2, Globe, Hexagon, House, RefreshCw, WifiOff,
 } from "lucide-react";
 import { ExternalLink } from "./components/ExternalLink";
@@ -101,7 +101,7 @@ export function App() {
           {navigation.map(({ page: destination, label, Icon }) => (
             <button key={destination} type="button" title={label}
               aria-current={page === destination ? "page" : undefined} onClick={() => navigate(destination)}>
-              <Icon size={18} /><span>{label}</span><ChevronRight size={16} className="nav-chevron" />
+              <Icon size={18} /><span>{label}</span>
             </button>
           ))}
         </nav>
