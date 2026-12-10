@@ -56,4 +56,4 @@ npm run tauri -- dev
 ## Участники
 
 - [Visasid](https://github.com/Visasid) — владелец репозитория.
-- [OpenAI Codex](https://github.com/apps/chatgpt-codex-connector) — исследование сайта и сборок, техническая архитектура и документация этапа 0.
+- [OpenAI Codex](https://github.com/apps/chatgpt-codex-connector) — исследование сайта и сборок, архитектура, разработка лаунчера, интеграция с Prism и система обновления.
