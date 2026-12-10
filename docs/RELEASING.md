@@ -6,7 +6,7 @@
 
 | Система | Окружение и цель Rust | Обязательные артефакты | Проверка |
 |---|---|---|---|
-| Windows x86-64 | Нативный Windows runner, MSVC, WebView2, `x86_64-pc-windows-msvc` | Установщик NSIS EXE, подпись обновления. Отдельная portable-сборка при подтверждённой переносимости ресурсов и настроек | Установка в чистую систему, запуск, обновление и удаление. Для portable отдельно проверить расположение данных и зависимость от WebView2 |
+| Windows x86-64 | Нативный Windows runner, MSVC, WebView2, `x86_64-pc-windows-msvc` | Установщик NSIS EXE и отдельный EXE лаунчера. Подпись обновлений относится к этапу 7 | Установка в чистую систему, запуск, обновление и удаление. Отдельный EXE использует системный WebView2 и пользовательский каталог настроек |
 | macOS Apple Silicon | macOS runner, Xcode/CLI tools, `aarch64-apple-darwin` | ARM64 DMG для игрока, подписанный `.app.tar.gz` для updater | Открытие DMG, запуск установленной .app, Gatekeeper и обновление на ARM |
 | macOS Intel | macOS runner, `x86_64-apple-darwin` | x86-64 DMG и соответствующий подписанный `.app.tar.gz` | Проверка на Intel Mac. Успешная сборка на хосте ARM подтверждает только компиляцию Intel-цели |
 | Linux x86-64 | Ubuntu runner выбранной базовой версии, WebKitGTK 4.1, GTK, зависимости AppImage и DEB | AppImage, DEB, подпись AppImage | Запуск AppImage, установка DEB, проверка зависимостей, интеграции с системным хранилищем и Flatpak Prism |
@@ -33,7 +33,15 @@ cargo test --locked -p bumble-portal reads_live_catalog -- --ignored
 | Intel Mac | `npm run tauri -- build --target x86_64-apple-darwin --bundles dmg` |
 | Linux x64 | `npm run tauri -- build --target x86_64-unknown-linux-gnu --bundles appimage,deb` |
 
-Выходные файлы находятся в `target/<target>/release/bundle/`. Workflow запускается для pull request, при обновлении `main` и вручную. Установщики доступны в артефактах соответствующего запуска в течение семи дней. Проверку запуска установленных приложений выполняют отдельно.
+Для отдельного Windows EXE выполните на Windows:
+
+```sh
+npm run tauri -- build --target x86_64-pc-windows-msvc --no-bundle
+```
+
+Файл находится в `target/x86_64-pc-windows-msvc/release/bumble-shield-launcher.exe`. В CI этот же файл загружается как `bumble-shield-windows-x64-exe` отдельно от установщика. Ресурсы приложения вшиты в EXE. На машине игрока требуется системный Microsoft Edge WebView2 Runtime. Привязки и настройки сохраняются в пользовательском каталоге, поэтому замена EXE сохраняет их. Для подписанного автоматического обновления отдельного EXE потребуется согласовать формат обновления и его применение после выхода из процесса.
+
+Выходные файлы установщиков находятся в `target/<target>/release/bundle/`. Workflow запускается для pull request, при обновлении `main` и вручную. Установщики доступны в артефактах соответствующего запуска в течение семи дней. Проверку запуска установленных приложений выполняют отдельно.
 
 ## Результаты проверки первой сборки
 

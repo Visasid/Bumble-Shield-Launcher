@@ -44,12 +44,10 @@ button:focus-visible, a:focus-visible, section:focus-visible {
   width: 40px;
   height: 40px;
   flex: 0 0 40px;
-  display: grid;
-  place-items: center;
-  border-radius: 12px;
-  background: #ff786b;
-  color: #321b28;
-  box-shadow: inset 0 1px #ffae9f, 0 4px 14px #f66d4826;
+  object-fit: cover;
+  image-rendering: pixelated;
+  border-radius: 8px;
+  border: 1px solid #a07682;
 }
 .brand strong { display: block; font-size: 15px; font-weight: 760; letter-spacing: -.025em; white-space: nowrap; }
 .brand small { display: block; margin-top: 3px; font-size: 11px; color: var(--dim); }
@@ -307,3 +305,48 @@ button:focus-visible, a:focus-visible, section:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+
+.prism-page { margin-top: 14px; }
+.prism-page > .banner { margin-top: 12px; }
+.prism-panel {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.prism-panel h2 { font-size: 15px; }
+.prism-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.prism-note, .prism-path {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.prism-panel > .download { margin-top: 12px; }
+.prism-settings { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.prism-settings summary { color: var(--muted); font-size: 13px; cursor: pointer; }
+.prism-instances { margin-top: 14px; display: grid; gap: 10px; }
+.instance-head { display: flex; gap: 12px; align-items: center; }
+.instance-binding, .offline-instance {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.instance-binding select {
+  max-width: 100%;
+  padding: 8px;
+  font: inherit;
+  color: #f6edf7;
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.play { color: #321923; background: #ff8774; border-color: #ffab97; }
+.play:not(:disabled):hover { background: #ffa590; }
+.text-button:disabled { opacity: .55; cursor: default; }
