@@ -1,6 +1,6 @@
 import { Channel as Events, invoke } from "@tauri-apps/api/core";
 import { CircleAlert, Download, HardDrive, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Channel } from "../portal";
 import type { Variant } from "../prism";
 
@@ -49,7 +49,7 @@ function errorMessage(cause: unknown) {
   return (typeof cause === "string" && errorLabels[cause]) || "Не удалось выполнить операцию со сборкой.";
 }
 
-function bytes(size: number) {
+export function formatBytes(size: number) {
   if (size < 1024) return `${size} Б`;
   if (size < 1024 ** 2) return `${(size / 1024).toLocaleString("ru-RU", { maximumFractionDigits: 1 })} КБ`;
   if (size < 1024 ** 3) return `${(size / 1024 ** 2).toLocaleString("ru-RU", { maximumFractionDigits: 1 })} МБ`;
@@ -63,6 +63,12 @@ export function usePackOperation(onChanged: () => void) {
   const [phase, setPhase] = useState<"checking" | "ready" | "working" | "complete" | "error" | "rollback">();
   const [notice, setNotice] = useState<string>();
   const [cancelPending, setCancelPending] = useState(false);
+  const panelTitle = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    if (phase === "ready") panelTitle.current?.focus();
+  }, [phase]);
+
   const busy = phase === "checking" || phase === "working" || phase === "rollback";
 
   async function prepare(pick: PackSelection) {
@@ -101,6 +107,7 @@ export function usePackOperation(onChanged: () => void) {
 
   async function rollback(channel: Channel, variant: Variant) {
     setSelection(undefined);
+    setProgress(undefined);
     setPhase("rollback");
     setNotice(undefined);
     try {
@@ -124,13 +131,18 @@ export function usePackOperation(onChanged: () => void) {
     }
   }
 
+  const downloaded = progress?.networkBytes ?? 0;
+  const estimate = progress?.downloadBytes ?? plan?.downloadBytes ?? 0;
+  const stageLabel = progress?.stage === "publishing" ? "Регистрируем экземпляр…"
+    : progress?.stage === "downloading" ? "Скачиваем файлы…" : "Готовим экземпляр…";
+
   return {
     busy, prepare, rollback,
     panel: phase && (
-      <section className="prism-panel pack-operation" aria-label="Установка сборки">
+      <section className={`prism-panel pack-operation${busy ? " is-active" : ""}`} aria-label="Операция со сборкой">
         <div className="section-head">
           <div>
-            <h2>{selection?.title ?? "Откат сборки"}</h2>
+            <h2 ref={panelTitle} tabIndex={-1}>{selection?.title ?? "Откат сборки"}</h2>
             {selection && <p>{selection.variant === "lite" ? "Lite · " : ""}Выпуск {selection.releaseId}</p>}
           </div>
           {!busy && (
@@ -144,8 +156,8 @@ export function usePackOperation(onChanged: () => void) {
         {phase === "ready" && plan && (
           <>
             <dl className="release-details">
-              <div><dt>Скачать</dt><dd>{bytes(plan.downloadBytes)}</dd></div>
-              <div><dt>Место для нового экземпляра</dt><dd>{bytes(plan.installBytes)}</dd></div>
+              <div><dt>Предстоит скачать</dt><dd>{formatBytes(plan.downloadBytes)}</dd></div>
+              <div><dt>Размер нового экземпляра</dt><dd>{plan.adopt ? "Используется существующий" : formatBytes(plan.installBytes)}</dd></div>
             </dl>
             <p className="prism-note">Minecraft {plan.minecraft} · Загрузчик {plan.loader} · Совпавших файлов {plan.reuseFiles} из {plan.files}</p>
             {plan.sideBySide && (
@@ -158,10 +170,12 @@ export function usePackOperation(onChanged: () => void) {
           </>
         )}
         {phase === "working" && (
-          <div role="status" className="pack-status">
-            <p>{progress?.stage === "publishing" ? "Регистрируем экземпляр…" : progress?.stage === "downloading" ? "Скачиваем файлы…" : "Готовим экземпляр…"}</p>
-            <progress aria-label="Подготовлено файлов" max={progress?.files ?? plan?.files ?? 1} value={progress?.filesDone ?? 0} />
-            <span>{progress?.filesDone ?? 0} из {progress?.files ?? plan?.files ?? 0} · Загружено {bytes(progress?.networkBytes ?? 0)}</span>
+          <div className="pack-status">
+            <p role="status">{stageLabel}</p>
+            <progress aria-label="Подготовлено файлов"
+              max={Math.max(1, progress?.files ?? plan?.files ?? 1)} value={progress?.filesDone} />
+            <span>{progress?.filesDone ?? 0} из {progress?.files ?? plan?.files ?? 0} файлов · Загружено {formatBytes(downloaded)}
+              {estimate > 0 && downloaded <= estimate ? ` из примерно ${formatBytes(estimate)}` : ""}</span>
           </div>
         )}
         {busy && phase !== "rollback" && progress?.stage !== "publishing" && (

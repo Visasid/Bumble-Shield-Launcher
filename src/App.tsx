@@ -1,40 +1,29 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  ArrowDown, ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUpRight, Box,
-  CalendarDays, Check, ChevronRight, CircleAlert, Gamepad2, Globe, Hexagon, Layers3,
-  RefreshCw, Sparkles, WifiOff,
+  ArrowRight, ArrowUpRight, Box, CalendarDays, Check, ChevronRight, CircleAlert,
+  Gamepad2, Globe, Hexagon, House, RefreshCw, WifiOff,
 } from "lucide-react";
 import { ExternalLink } from "./components/ExternalLink";
-import { portalUrl, readCatalog, site, type Catalog, type Channel, type Release, type SeasonTheme } from "./portal";
+import { PackCatalog, ReleaseOverview, SeasonIcon, formatDate } from "./components/PackCatalog";
+import { usePackOperation } from "./components/PackOperation";
+import { PrismPage } from "./components/PrismPage";
+import { readCatalog, site, type Catalog, type Channel, type SeasonTheme } from "./portal";
+import { boundInstances, usePrism } from "./prism";
 
 import serverIcon from "./assets/server-icon.png";
-import { usePackOperation, type PackSelection } from "./components/PackOperation";
-import { PlayButton, PrismPage } from "./components/PrismPage";
-import { boundInstances, usePrism, type Prism } from "./prism";
 
-type Page = "overview" | "seasons" | "prism";
-const pageLabels: Record<Page, string> = { overview: "Обзор", seasons: "Сезоны", prism: "Prism Launcher" };
+const navigation = [
+  { page: "overview", label: "Главная", Icon: House },
+  { page: "packs", label: "Сборки", Icon: Box },
+  { page: "seasons", label: "Сезоны", Icon: CalendarDays },
+  { page: "prism", label: "Prism Launcher", Icon: Gamepad2 },
+] as const;
+type Page = (typeof navigation)[number]["page"];
+
 type CatalogState =
   | { kind: "loading" }
   | { kind: "ready"; catalog: Catalog }
   | { kind: "error"; message: string };
-
-const channelLabels = { regular: "Сезонный сервер", eternal: "Вечный сервер" };
-const dateFormat = new Intl.DateTimeFormat("ru-RU", {
-  day: "numeric", month: "short", year: "numeric", timeZone: "Europe/Moscow",
-});
-
-function formatDate(value: string) {
-  const date = new Date(value);
-  return Number.isNaN(date.valueOf()) ? "—" : dateFormat.format(date);
-}
-
-function formatSize(bytes: number) {
-  const large = bytes >= 1024 ** 3;
-  const size = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: large ? 2 : 1 })
-    .format(bytes / (large ? 1024 ** 3 : 1024 ** 2));
-  return `${size} ${large ? "ГБ" : "МБ"}`;
-}
 
 function describeError(error: unknown) {
   if (error === "invalid_response" || error instanceof SyntaxError) {
@@ -55,89 +44,34 @@ function Brand() {
   );
 }
 
-function SeasonIcon({ season, channel }: { season?: SeasonTheme; channel: Channel }) {
-  const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  const icon = portalUrl(season?.iconUrl ?? null, "icon");
-  const accent = /^#[0-9a-f]{6}$/i.test(season?.color1 ?? "") ? season?.color1 : undefined;
-  return (
-    <span className={`season-icon ${channel}`} style={{ "--season-color": accent } as CSSProperties} aria-hidden="true">
-      {icon && failedUrl !== icon ? (
-        <img src={icon} width="34" height="34" alt="" onError={() => setFailedUrl(icon)} />
-      ) : season?.emoji || (channel === "regular" ? <Box size={22} /> : <Sparkles size={22} />)}
-    </span>
-  );
-}
-
-function ReleaseCard({ channel, release, season, onOpenError, prism, onPrepare, packBusy }: {
-  channel: Channel;
-  release: Release | null;
-  season?: SeasonTheme;
-  onOpenError: () => void;
-  prism: Prism;
-  onPrepare: (selection: PackSelection) => void;
-  packBusy: boolean;
-}) {
-  const download = portalUrl(release?.downloadUrl ?? null, "download");
-  const lite = portalUrl(release?.liteDownloadUrl ?? null, "download");
-  const installed = boundInstances(prism, channel);
-  return (
-    <article className={`release-card ${channel}`}>
-      <header className="release-head">
-        <SeasonIcon season={season} channel={channel} />
-        <div className="release-title">
-          <p>{channelLabels[channel]}</p>
-          <h3>{release?.title || season?.name || "Сборка"}</h3>
-        </div>
-        {release?.version && <span className="version">{release.version}</span>}
-      </header>
-      {release ? (
-        <>
-          <dl className="release-details">
-            <div><dt>Размер архива</dt><dd>{formatSize(release.sizeBytes)}</dd></div>
-            <div><dt>Опубликовано</dt><dd>{formatDate(release.publishedAt)}</dd></div>
-          </dl>
-          <div className="release-actions">
-            {installed.map(({ binding, instance }) => (
-              <PlayButton key={binding.variant} prism={prism} instance={instance} variant={binding.variant} />
-            ))}
-            {prism.native && release.manifestUrl && (
-              <button type="button" className="button quiet" disabled={packBusy}
-                onClick={() => onPrepare({ channel, variant: "standard", releaseId: release.id, title: release.title })}>
-                {installed.some(({ binding }) => binding.variant === "standard") ? "Проверить сборку" : "Установить"}
-              </button>
-            )}
-            {prism.native && release.liteManifestUrl && (
-              <button type="button" className="button quiet" disabled={packBusy}
-                onClick={() => onPrepare({ channel, variant: "lite", releaseId: release.id, title: release.title })}>
-                {installed.some(({ binding }) => binding.variant === "lite") ? "Проверить Lite" : "Установить Lite"}
-              </button>
-            )}
-            {download && (
-              <ExternalLink href={download} className="button download" onErrorOpening={onOpenError}>
-                <ArrowDownToLine size={17} /> Скачать архив
-              </ExternalLink>
-            )}
-            {lite && (
-              <ExternalLink href={lite} className="button quiet" onErrorOpening={onOpenError}
-                aria-label={`Скачать Lite — ${release.title}`}>
-                Lite <ArrowUpRight size={14} />
-              </ExternalLink>
-            )}
-          </div>
-        </>
-      ) : <p className="empty">Сборка ещё не опубликована.</p>}
-    </article>
-  );
-}
-
 export function App() {
   const [page, setPage] = useState<Page>("overview");
-  const prism = usePrism(page !== "seasons");
+  const prism = usePrism(true);
   const packs = usePackOperation(() => void prism.refresh());
   const [state, setState] = useState<CatalogState>({ kind: "loading" });
   const [reload, setReload] = useState(0);
   const [openError, setOpenError] = useState(false);
-  const releasesRef = useRef<HTMLElement>(null);
+  const [channel, setChannel] = useState<Channel>("regular");
+  const contentRef = useRef<HTMLElement>(null);
+  const focusOnNavigation = useRef(false);
+
+  useEffect(() => {
+    if (!focusOnNavigation.current) return;
+    focusOnNavigation.current = false;
+    window.scrollTo({ top: 0, behavior: "instant" });
+    contentRef.current?.querySelector("h1")?.focus({ preventScroll: true });
+  }, [page]);
+
+  function navigate(next: Page) {
+    if (next === page) return;
+    focusOnNavigation.current = true;
+    setPage(next);
+  }
+
+  function manage(next: Channel) {
+    setChannel(next);
+    navigate("packs");
+  }
 
   useEffect(() => {
     let active = true;
@@ -156,8 +90,7 @@ export function App() {
 
   const catalog = state.kind === "ready" ? state.catalog : undefined;
   const activeSeason = catalog?.seasons.seasons.find((season) => season.id === catalog.seasons.currentId);
-  const regularRelease = catalog?.releases.regular;
-  const releaseSeason = catalog?.seasons.seasons.find((season) => season.id === regularRelease?.seasonId);
+  const hasLocal = boundInstances(prism, "regular").length > 0 || boundInstances(prism, "eternal").length > 0;
   const showOpenError = () => setOpenError(true);
 
   return (
@@ -165,27 +98,28 @@ export function App() {
       <aside className="sidebar">
         <Brand />
         <nav className="nav" aria-label="Разделы лаунчера">
-          <button type="button" aria-current={page === "overview" ? "page" : undefined} onClick={() => setPage("overview")}>
-            <Layers3 size={18} /><span>Обзор</span><ChevronRight size={16} className="nav-chevron" />
-          </button>
-          <button type="button" aria-current={page === "seasons" ? "page" : undefined} onClick={() => setPage("seasons")}>
-            <CalendarDays size={18} /><span>Сезоны</span><ChevronRight size={16} className="nav-chevron" />
-          </button>
-          <button type="button" aria-current={page === "prism" ? "page" : undefined} onClick={() => setPage("prism")}>
-            <Gamepad2 size={18} /><span>Prism Launcher</span><ChevronRight size={16} className="nav-chevron" />
-          </button>
+          {navigation.map(({ page: destination, label, Icon }) => (
+            <button key={destination} type="button" title={label}
+              aria-current={page === destination ? "page" : undefined} onClick={() => navigate(destination)}>
+              <Icon size={18} /><span>{label}</span><ChevronRight size={16} className="nav-chevron" />
+            </button>
+          ))}
         </nav>
         <div className="sidebar-footer">
           <ExternalLink href={site + "/"} className="site-link" onErrorOpening={showOpenError}>
             <Globe size={17} /><span>Сайт сервера</span><ArrowUpRight size={15} />
           </ExternalLink>
+          {prism.data && <button type="button" className="prism-connection" onClick={() => navigate("prism")}>
+            <span className={prism.data.installation ? "connected" : undefined} aria-hidden="true" />
+            <span>{prism.data.installation ? "Prism подключён" : "Подключить Prism"}</span>
+          </button>}
           <div className="edition"><Hexagon size={13} /><span>Версия {__APP_VERSION__}</span></div>
         </div>
       </aside>
 
-      <main className="content">
+      <main className="content" ref={contentRef}>
         <header className="topbar">
-          <span>{pageLabels[page]}</span>
+          <span>{navigation.find((item) => item.page === page)?.label}</span>
           {page !== "prism" && <div className="topbar-actions">
             {state.kind === "ready" && <span className="online"><Check size={14} /> Каталог загружен</span>}
             <button type="button" className="button refresh" disabled={state.kind === "loading"} onClick={refresh}>
@@ -203,52 +137,40 @@ export function App() {
           <>
             <section className="hero" aria-labelledby="hero-title">
               <div className="hero-copy">
-                {activeSeason && <span className="hero-season"><i /> {activeSeason.name}</span>}
-                <h1 id="hero-title">Bumble<br /><em>Shield</em></h1>
-                <p>Minecraft Java Edition</p>
-                <button type="button" className="button hero-button" onClick={() => {
-                  releasesRef.current?.focus({ preventScroll: true });
-                  releasesRef.current?.scrollIntoView({ block: "nearest" });
-                }}>
-                  К сборкам <ArrowDown size={16} />
-                </button>
+                <p className="hero-platform">Minecraft Java Edition</p>
+                <h1 id="hero-title" tabIndex={-1}>Bumble <em>Shield</em></h1>
+                {activeSeason && <button type="button" className="hero-season" onClick={() => navigate("seasons")}>
+                  <SeasonIcon season={activeSeason} channel="regular" /> Текущий сезон · {activeSeason.name}
+                </button>}
+                <div className="hero-actions">
+                  <button type="button" className="button play" onClick={() => navigate("packs")}>
+                    <Box size={18} /> Открыть сборки <ArrowRight size={16} />
+                  </button>
+                </div>
               </div>
             </section>
-
-            <section className="section" ref={releasesRef} tabIndex={-1} aria-labelledby="releases-heading">
+            <section className="section" aria-labelledby="releases-heading">
               <header className="section-head">
-                <div><h2 id="releases-heading">Сборки</h2><p>Последние выпуски на сайте сервера</p></div>
-                {catalog && <button type="button" className="text-button" onClick={() => setPage("seasons")}>
+                <h2 id="releases-heading">Серверы</h2>
+                <button type="button" className="text-button" onClick={() => navigate("seasons")}>
                   Все сезоны <ArrowRight size={16} />
-                </button>}
+                </button>
               </header>
-
-              {catalog ? (
-                <div className="release-grid">
-                  <ReleaseCard channel="regular" release={catalog.releases.regular} season={releaseSeason} onOpenError={showOpenError} prism={prism} onPrepare={packs.prepare} packBusy={packs.busy} />
-                  <ReleaseCard channel="eternal" release={catalog.releases.eternal} season={catalog.seasons.eternal} onOpenError={showOpenError} prism={prism} onPrepare={packs.prepare} packBusy={packs.busy} />
-                </div>
-              ) : (
-                <>
-                  <CatalogNotice state={state} retry={refresh} />
-                  {(["regular", "eternal"] as const).flatMap((channel) => boundInstances(prism, channel)).map(({ binding, instance }) => (
-                    <div key={instance.path} className="offline-instance">
-                      <span>{instance.name}</span>
-                      <PlayButton prism={prism} instance={instance} variant={binding.variant} />
-                    </div>
-                  ))}
-                </>
-              )}
+              {!catalog && <CatalogNotice state={state} retry={refresh} />}
+              {(catalog || hasLocal) && <ReleaseOverview catalog={catalog} prism={prism} onManage={manage} />}
             </section>
+          </>
+        ) : page === "packs" ? (
+          <>
+            {!catalog && <CatalogNotice state={state} retry={refresh} />}
+            <PackCatalog catalog={catalog} channel={channel} onChannel={setChannel} prism={prism} onPrism={() => navigate("prism")}
+              onOpenError={showOpenError} onPrepare={packs.prepare} onRollback={packs.rollback} busy={packs.busy} />
           </>
         ) : page === "prism" ? (
           <PrismPage prism={prism} catalog={catalog} onOpenError={showOpenError} onRollback={packs.rollback} packBusy={packs.busy} />
         ) : (
           <section className="section seasons-page" aria-labelledby="seasons-heading">
-            <button type="button" className="text-button back" onClick={() => setPage("overview")}>
-              <ArrowLeft size={16} /> К обзору
-            </button>
-            <header className="section-head"><div><h1 id="seasons-heading">Сезоны</h1></div></header>
+            <header className="section-head page-heading"><h1 id="seasons-heading" tabIndex={-1}>Сезоны</h1></header>
             {catalog ? (
               <div className="season-list">
                 <SeasonRow season={catalog.seasons.eternal} channel="eternal" label="Вечный сервер" />

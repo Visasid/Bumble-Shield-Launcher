@@ -36,7 +36,7 @@ export function PrismPage({ prism, catalog, onOpenError, onRollback, packBusy }:
 }) {
   const { data, busy, native, refresh } = prism;
   if (!native) {
-    return <section className="section prism-page"><h1>Prism Launcher</h1><p className="notice">Управление экземплярами доступно в настольном приложении.</p></section>;
+    return <section className="section prism-page"><h1 tabIndex={-1}>Prism Launcher</h1><p className="notice">Управление экземплярами доступно в настольном приложении.</p></section>;
   }
 
   const choices: Choice[] = (["regular", "eternal"] as const).flatMap((channel) => {
@@ -54,7 +54,7 @@ export function PrismPage({ prism, catalog, onOpenError, onRollback, packBusy }:
   return (
     <section className="section prism-page" aria-labelledby="prism-heading">
       <header className="section-head">
-        <div><h1 id="prism-heading">Prism Launcher</h1><p>Установленные экземпляры Minecraft</p></div>
+        <div><h1 id="prism-heading" tabIndex={-1}>Prism Launcher</h1><p>Установленные экземпляры Minecraft</p></div>
         <button type="button" className="button refresh" onClick={() => void refresh()} disabled={busy}><RefreshCw size={15} /> Обновить список</button>
       </header>
       {!data && !prism.error && <p className="notice" role="status">Ищем Prism Launcher…</p>}
