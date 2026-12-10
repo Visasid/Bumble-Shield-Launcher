@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  ArrowRight, ArrowUpRight, Box, CalendarDays, Check, CircleAlert,
+  ArrowRight, ArrowUpRight, BarChart3, Box, CalendarDays, Check, CircleAlert,
   Gamepad2, Globe, Hexagon, House, RefreshCw, WifiOff,
 } from "lucide-react";
 import { ExternalLink } from "./components/ExternalLink";
 import { PackCatalog, ReleaseOverview, SeasonIcon, formatDate } from "./components/PackCatalog";
 import { usePackOperation } from "./components/PackOperation";
 import { PrismPage } from "./components/PrismPage";
+import { StatisticsPage } from "./components/StatisticsPage";
 import { readCatalog, site, type Catalog, type Channel, type SeasonTheme } from "./portal";
 import { boundInstances, usePrism } from "./prism";
 
@@ -15,6 +16,7 @@ import serverIcon from "./assets/server-icon.png";
 const navigation = [
   { page: "overview", label: "Главная", Icon: House },
   { page: "packs", label: "Сборки", Icon: Box },
+  { page: "statistics", label: "Статистика", Icon: BarChart3 },
   { page: "seasons", label: "Сезоны", Icon: CalendarDays },
   { page: "prism", label: "Prism Launcher", Icon: Gamepad2 },
 ] as const;
@@ -120,7 +122,7 @@ export function App() {
       <main className="content" ref={contentRef}>
         <header className="topbar">
           <span>{navigation.find((item) => item.page === page)?.label}</span>
-          {page !== "prism" && <div className="topbar-actions">
+          {page !== "prism" && page !== "statistics" && <div className="topbar-actions">
             {state.kind === "ready" && <span className="online"><Check size={14} /> Каталог загружен</span>}
             <button type="button" className="button refresh" disabled={state.kind === "loading"} onClick={refresh}>
               <RefreshCw size={15} className={state.kind === "loading" ? "spinning" : ""} />
@@ -166,6 +168,8 @@ export function App() {
             <PackCatalog catalog={catalog} channel={channel} onChannel={setChannel} prism={prism} onPrism={() => navigate("prism")}
               onOpenError={showOpenError} onPrepare={packs.prepare} onRollback={packs.rollback} busy={packs.busy} />
           </>
+        ) : page === "statistics" ? (
+          <StatisticsPage seasons={catalog?.seasons} />
         ) : page === "prism" ? (
           <PrismPage prism={prism} catalog={catalog} onOpenError={showOpenError} onRollback={packs.rollback} packBusy={packs.busy} />
         ) : (

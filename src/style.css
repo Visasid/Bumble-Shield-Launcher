@@ -391,3 +391,106 @@ svg { flex-shrink: 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+.statistics-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.statistics-page > .page-heading { margin: 0; }
+.player-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  background: var(--inset);
+}
+.search-field { display: grid; gap: 5px; min-width: 0; }
+.player-search .search-field { flex: 1 1 210px; max-width: 350px; }
+.search-field label { color: var(--muted); font-size: 12px; }
+.search-field input, .search-field select {
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  padding-inline: 10px;
+  border: 1px solid #766581;
+  background: #231d2a;
+  color: inherit;
+  font: inherit;
+}
+.search-field input::placeholder { color: var(--muted); opacity: .82; }
+.search-field input[aria-invalid="true"] { border-color: var(--highlight); }
+.player-error { flex: 1 0 100%; color: #ffc3b5; font-size: 12px; }
+.leaderboard-head { display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: 12px; margin: 4px 0 12px; }
+.leaderboard-head h2 { font-size: 23px; font-weight: 400; }
+.leaderboard-head .search-field { width: min(100%, 295px); }
+.leaderboard { padding: 0; }
+.ranking-actions { display: flex; justify-content: flex-end; padding: 7px 20px 0; }
+.ranking-scroll { overflow-x: auto; padding: 0 12px 8px; }
+.ranking-table {
+  width: 100%;
+  min-width: 500px;
+  border-collapse: collapse;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.ranking-table caption { text-align: left; padding: 13px 9px; }
+.ranking-table caption span { color: var(--muted); font-size: 12px; }
+.ranking-table thead { background: var(--inset); color: var(--muted); }
+.ranking-table th, .ranking-table td { padding: 8px 12px; font-weight: 400; border-bottom: 1px solid var(--line); }
+.ranking-table thead th { font-size: 12px; }
+.ranking-table tbody tr:nth-child(even) { background: #ffffff04; }
+.ranking-table tbody tr:hover, .ranking-table tbody tr:focus-within { background: #59445366; }
+.ranking-table th:nth-child(n+3), .ranking-table td:nth-child(n+3) { text-align: right; }
+.ranking-score { color: #ffcdab; }
+.player-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  border: 0;
+  background: none;
+  color: #fff0ec;
+  cursor: pointer;
+}
+.player-link:hover, .player-link:focus-visible { color: #ffc3b5; text-decoration: underline; text-underline-offset: 3px; }
+.player-link svg { color: var(--highlight); }
+.lookup-error p { flex: 1 1 240px; }
+.back-to-standings { margin-bottom: 10px; }
+.player-profile { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(0, 2fr); align-items: start; gap: 14px; }
+.player-identity-head { display: flex; align-items: center; gap: 10px; }
+.player-identity-head h3 { font-size: 20px; font-weight: 400; }
+.player-avatar {
+  flex: 0 0 44px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: var(--inset);
+  color: var(--muted);
+}
+.player-avatar img { object-fit: contain; image-rendering: pixelated; }
+.player-rank { display: inline-block; margin-top: 4px; padding: 1px 6px; border-left: 2px solid var(--rank-color, var(--highlight)); background: var(--inset); font-size: 12px; }
+.skin-preview {
+  min-height: 220px;
+  margin-top: 12px;
+  padding: 13px;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 50% 60%, #402d4c, var(--inset) 75%);
+  border: 1px solid var(--line);
+  box-shadow: inset 2px 2px var(--edge);
+  text-align: center;
+}
+.skin-preview img { width: auto; height: 225px; max-width: 100%; object-fit: contain; image-rendering: pixelated; }
+.profile-stats { display: grid; gap: 12px; }
+.stats-card h3 { font-size: 16px; font-weight: 400; }
+.profile-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 9px; }
+.profile-metrics div { padding: 6px 8px; background: var(--inset); box-shadow: inset 1px 1px var(--edge); }
+.profile-metrics dt { color: var(--muted); font-size: 11px; }
+.profile-metrics dd { margin-top: 3px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 690px) {
+  .player-profile { grid-template-columns: 1fr; }
+}
+@media (max-width: 445px) {
+  .profile-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

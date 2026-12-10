@@ -1,6 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use bumble_portal::{Catalog, CatalogError, PortalClient};
+use bumble_portal::{Catalog, CatalogError, PlayerProfile, PortalClient, Standings};
 use std::sync::Mutex;
 use tauri::{Manager, State};
 
@@ -10,6 +10,22 @@ mod prism;
 #[tauri::command]
 async fn read_catalog(portal: State<'_, PortalClient>) -> Result<Catalog, CatalogError> {
     portal.catalog().await
+}
+
+#[tauri::command]
+async fn read_standings(
+    portal: State<'_, PortalClient>,
+    season_id: String,
+) -> Result<Standings, CatalogError> {
+    portal.standings(&season_id).await
+}
+
+#[tauri::command]
+async fn read_player(
+    portal: State<'_, PortalClient>,
+    nick: String,
+) -> Result<PlayerProfile, CatalogError> {
+    portal.player_profile(&nick).await
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -28,6 +44,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         })
         .invoke_handler(tauri::generate_handler![
             read_catalog,
+            read_standings,
+            read_player,
             prism::prism_snapshot,
             prism::prism_action,
             packs::plan_pack,

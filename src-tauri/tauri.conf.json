@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Bumble Shield Launcher",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "identifier": "com.bumbles.launcher",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -19,7 +19,7 @@
       "minHeight": 560
     }],
     "security": {
-      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' https://bumbles.mooo.com; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'"
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' https://bumbles.mooo.com https://mc-heads.net; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'"
     }
   },
   "bundle": {

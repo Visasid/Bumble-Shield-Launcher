@@ -44,17 +44,72 @@ export interface Catalog {
   };
 }
 
+export interface PlayerStats {
+  place: number;
+  hours: number;
+  deaths: number;
+  score: number;
+}
+
+export interface Standings {
+  seasonId: string;
+  players: (PlayerStats & { nick: string })[];
+}
+
+export interface PlayerProfile {
+  nick: string;
+  registeredAt: string;
+  rank: { name: string; color: string | null } | null;
+  avatarUrl: string | null;
+  skinPreviewUrl: string | null;
+  stats: (PlayerStats & { seasonId: string })[];
+  eternal: PlayerStats | null;
+}
+
+export const playerNick = /^[A-Za-z0-9_]{3,16}$/;
+const seasonIdPattern = /^(?:eternal|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/i;
+
+async function read<T>(resource: string): Promise<T> {
+  const response = await fetch(`/api/v1/${resource}`, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(12_000),
+  });
+  if (!response.ok) throw { status: response.status };
+  return response.json();
+}
+
+export async function readStandings(seasonId: string): Promise<Standings> {
+  if (!seasonIdPattern.test(seasonId)) throw "invalid_input";
+  if (isTauri()) return invoke("read_standings", { seasonId });
+  const standings = await read<Standings>(`stats/${seasonId}`);
+  if (standings?.seasonId !== seasonId || !Array.isArray(standings.players)) throw "invalid_response";
+  return standings;
+}
+
+export async function readPlayer(nick: string): Promise<PlayerProfile> {
+  if (!playerNick.test(nick)) throw "invalid_input";
+  if (isTauri()) return invoke("read_player", { nick });
+  const profile = await read<PlayerProfile>(`players/${nick}`);
+  if (typeof profile?.nick !== "string" || profile.nick.toLowerCase() !== nick.toLowerCase() ||
+      !Array.isArray(profile.stats)) throw "invalid_response";
+  return profile;
+}
+
+export function playerImage(nick: string, url: string | null, kind: "avatar" | "body") {
+  const size = kind === "avatar" ? 64 : 160;
+  const expected = `https://mc-heads.net/${kind}/${nick}/${size}`;
+  return playerNick.test(nick) && url === expected ? expected : null;
+}
+
+export function portalErrorStatus(error: unknown) {
+  if (typeof error === "object" && error !== null && "status" in error && typeof error.status === "number") {
+    return error.status;
+  }
+}
+
 export async function readCatalog(): Promise<Catalog> {
   if (isTauri()) return invoke<Catalog>("read_catalog");
 
-  const read = async <T,>(resource: "releases" | "seasons"): Promise<T> => {
-    const response = await fetch(`/api/v1/${resource}`, {
-      cache: "no-store",
-      signal: AbortSignal.timeout(12_000),
-    });
-    if (!response.ok) throw { status: response.status };
-    return response.json();
-  };
   const [releases, seasons] = await Promise.all([
     read<Catalog["releases"]>("releases"),
     read<Catalog["seasons"]>("seasons"),

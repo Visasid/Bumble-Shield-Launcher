@@ -5,7 +5,7 @@ import { defineConfig, type ProxyOptions } from "vite";
 
 const site = "https://bumbles.mooo.com";
 const portalProxy: Record<string, ProxyOptions> = {
-  "^/api/v1/(releases|seasons)$": {
+  "^/api/v1/(?:releases|seasons|stats/(?:eternal|[a-fA-F0-9-]{36})|players/[a-zA-Z0-9_]{3,16})$": {
     target: site,
     agent: globalAgent,
     changeOrigin: true,

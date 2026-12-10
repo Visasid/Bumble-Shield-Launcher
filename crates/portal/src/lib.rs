@@ -3,6 +3,9 @@ use std::time::Duration;
 use reqwest::{redirect::Policy, Client};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
+mod players;
+pub use players::{PlayerProfile, Standings};
+
 pub const ORIGIN: &str = "https://bumbles.mooo.com";
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -73,6 +76,7 @@ pub struct Catalog {
 #[derive(Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CatalogError {
+    InvalidInput,
     Network,
     Status(u16),
     InvalidResponse,
