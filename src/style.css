@@ -513,3 +513,31 @@ svg { flex-shrink: 0; }
 @media (max-width: 690px) {
   .player-profile { grid-template-columns: 1fr; }
 }
+
+.site-hero-background { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: 58% 48%; }
+.my-season {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.2fr) minmax(190px, 1fr) auto;
+  align-items: center;
+  gap: 14px 18px;
+}
+.my-season-heading { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.my-season-heading h2 { font-size: 18px; }
+.my-season-heading p { margin-top: 4px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.my-season-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.my-season-metrics div { padding: 6px 9px; background: var(--inset); box-shadow: inset 1px 1px var(--edge); }
+.my-season-metrics dt { color: var(--muted); font-size: 11px; }
+.my-season-metrics dd { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.my-season-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+.my-season-guest { grid-template-columns: 1fr auto; }
+.ranking-table .ranking-self { background: #5e463c; box-shadow: inset 3px 0 var(--highlight); }
+.ranking-self-label { color: #ffd2ae; margin-left: 8px; font-size: 11px; white-space: nowrap; }
+@media (max-width: 1060px) {
+  .my-season:not(.my-season-guest) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .my-season-actions { grid-column: 1 / -1; }
+}
+@media (max-width: 565px) {
+  .site-hero-background { object-position: 63% center; }
+  .my-season:not(.my-season-guest), .my-season-guest { grid-template-columns: minmax(0, 1fr); }
+  .my-season-guest > .button { justify-self: start; }
+}

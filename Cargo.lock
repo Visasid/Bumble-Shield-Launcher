@@ -375,6 +375,7 @@ dependencies = [
 name = "bumble-portal"
 version = "0.1.0"
 dependencies = [
+ "regex",
  "reqwest 0.12.28",
  "serde",
  "serde_json",
@@ -396,7 +397,7 @@ dependencies = [
 
 [[package]]
 name = "bumble-shield-launcher"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "base64 0.22.1",
  "bumble-distribution",

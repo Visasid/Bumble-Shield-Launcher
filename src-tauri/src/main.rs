@@ -9,6 +9,13 @@ mod packs;
 mod prism;
 
 #[tauri::command]
+async fn read_hero_background(
+    portal: State<'_, PortalClient>,
+) -> Result<Option<String>, CatalogError> {
+    portal.hero_background().await
+}
+
+#[tauri::command]
 async fn read_catalog(portal: State<'_, PortalClient>) -> Result<Catalog, CatalogError> {
     portal.catalog().await
 }
@@ -47,6 +54,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         })
         .invoke_handler(tauri::generate_handler![
             read_catalog,
+            read_hero_background,
             read_standings,
             read_player,
             account::account_status,

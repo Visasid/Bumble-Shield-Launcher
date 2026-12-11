@@ -95,6 +95,21 @@ export async function readPlayer(nick: string): Promise<PlayerProfile> {
   return profile;
 }
 
+export async function readHeroBackground() {
+  const path = isTauri() ? await invoke<string | null>("read_hero_background") : await previewBackground();
+  return path && /^\/backgrounds\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(path) ? site + path : null;
+}
+
+async function previewBackground() {
+  const response = await fetch("/portal-background", {
+    credentials: "omit", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(12_000),
+  });
+  if (!response.ok) return null;
+  const fragment = document.createElement("template");
+  fragment.innerHTML = await response.text();
+  return fragment.content.querySelector("img.hero-background")?.getAttribute("src") ?? null;
+}
+
 export function playerImageUrl(nick: string, kind: "avatar" | "body") {
   if (!playerNick.test(nick)) return null;
   const size = kind === "avatar" ? 64 : 160;

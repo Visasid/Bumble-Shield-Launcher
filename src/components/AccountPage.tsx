@@ -3,7 +3,7 @@ import { ArrowUpRight, LogIn, LogOut, UserRound } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { playerImage, type PlayerProfile } from "../portal";
 
-type PortalAccount = Pick<PlayerProfile, "nick" | "rank" | "avatarUrl"> & { id: string };
+export type PortalAccount = Pick<PlayerProfile, "nick" | "rank" | "avatarUrl"> & { id: string };
 type Action = "status" | "login" | "logout";
 
 const errors: Record<string, string> = {

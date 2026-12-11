@@ -5,6 +5,22 @@ import { defineConfig, type ProxyOptions } from "vite";
 
 const site = "https://bumbles.mooo.com";
 const portalProxy: Record<string, ProxyOptions> = {
+  "^/portal-background$": {
+    target: site,
+    agent: globalAgent,
+    changeOrigin: true,
+    rewrite: () => "/",
+    headers: { cookie: "", authorization: "" },
+    configure(proxy) {
+      proxy.on("proxyRes", (response) => {
+        response.headers["content-type"] = "text/plain; charset=utf-8";
+        response.headers["x-content-type-options"] = "nosniff";
+        delete response.headers["set-cookie"];
+      });
+    },
+    proxyTimeout: 10_000,
+    timeout: 12_000,
+  },
   "^/api/v1/(?:releases|seasons|stats/(?:eternal|[a-fA-F0-9-]{36})|players/[a-zA-Z0-9_]{3,16})$": {
     target: site,
     agent: globalAgent,

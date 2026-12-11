@@ -4,12 +4,13 @@ import {
   Gamepad2, Globe, Hexagon, House, RefreshCw, UserRound, WifiOff,
 } from "lucide-react";
 import { AccountPage, useAccount } from "./components/AccountPage";
+import { MySeason, MySeasonSignIn } from "./components/MySeason";
 import { ExternalLink } from "./components/ExternalLink";
 import { PackCatalog, ReleaseOverview, SeasonIcon, formatDate } from "./components/PackCatalog";
 import { usePackOperation } from "./components/PackOperation";
 import { PrismPage } from "./components/PrismPage";
 import { StatisticsPage } from "./components/StatisticsPage";
-import { readCatalog, site, type Catalog, type Channel, type SeasonTheme } from "./portal";
+import { readCatalog, readHeroBackground, site, type Catalog, type Channel, type SeasonTheme } from "./portal";
 import { boundInstances, usePrism } from "./prism";
 
 import serverIcon from "./assets/server-icon.png";
@@ -53,6 +54,9 @@ export function App() {
   const prism = usePrism(true);
   const account = useAccount();
   const [profileNick, setProfileNick] = useState<string>();
+  const [rankingSeason, setRankingSeason] = useState<string>();
+  const [background, setBackground] = useState<string>();
+  const [loadedBackground, setLoadedBackground] = useState<string>();
   const packs = usePackOperation(() => void prism.refresh());
   const [state, setState] = useState<CatalogState>({ kind: "loading" });
   const [reload, setReload] = useState(0);
@@ -70,7 +74,10 @@ export function App() {
 
   function navigate(next: Page) {
     if (next === page) return;
-    if (next !== "statistics") setProfileNick(undefined);
+    if (next !== "statistics") {
+      setProfileNick(undefined);
+      setRankingSeason(undefined);
+    }
     focusOnNavigation.current = true;
     setPage(next);
   }
@@ -89,6 +96,21 @@ export function App() {
     return () => { active = false; };
   }, [reload]);
 
+  useEffect(() => {
+    let active = true;
+    void readHeroBackground().then(
+      (url) => { if (active) setBackground(url ?? undefined); },
+      () => { if (active) setBackground(undefined); },
+    );
+    return () => { active = false; };
+  }, [reload]);
+
+  function openStatistics(nick?: string, seasonId?: string) {
+    setProfileNick(nick);
+    setRankingSeason(seasonId);
+    navigate("statistics");
+  }
+
   function refresh() {
     setOpenError(false);
     setState({ kind: "loading" });
@@ -97,6 +119,7 @@ export function App() {
 
   const catalog = state.kind === "ready" ? state.catalog : undefined;
   const activeSeason = catalog?.seasons.seasons.find((season) => season.id === catalog.seasons.currentId);
+  const personalSeason = activeSeason ?? catalog?.seasons.eternal;
   const hasLocal = boundInstances(prism, "regular").length > 0 || boundInstances(prism, "eternal").length > 0;
   const showOpenError = () => setOpenError(true);
 
@@ -143,6 +166,9 @@ export function App() {
         {page === "overview" ? (
           <>
             <section className="hero" aria-labelledby="hero-title">
+              {background && <img className="site-hero-background" src={background} alt="" aria-hidden="true"
+                hidden={loadedBackground !== background} onLoad={() => setLoadedBackground(background)}
+                onError={() => { setLoadedBackground(undefined); setBackground(undefined); }} />}
               <div className="hero-copy">
                 <p className="hero-platform">Minecraft Java Edition</p>
                 <h1 id="hero-title" tabIndex={-1}>Bumble <em>Shield</em></h1>
@@ -156,6 +182,14 @@ export function App() {
                 </div>
               </div>
             </section>
+            {account.profile && personalSeason ? (
+              <MySeason key={`${account.profile.id}:${account.profile.nick}:${personalSeason.id}`}
+                account={account.profile} season={personalSeason}
+                onProfile={() => openStatistics(account.profile?.nick, personalSeason.id)}
+                onRanking={() => openStatistics(undefined, personalSeason.id)} />
+            ) : account.native && account.profile === null && (
+              <MySeasonSignIn onAccount={() => navigate("account")} />
+            )}
             <section className="section" aria-labelledby="releases-heading">
               <header className="section-head">
                 <h2 id="releases-heading">Серверы</h2>
@@ -174,9 +208,9 @@ export function App() {
               onOpenError={showOpenError} onPrepare={packs.prepare} onRollback={packs.rollback} busy={packs.busy} />
           </>
         ) : page === "statistics" ? (
-          <StatisticsPage seasons={catalog?.seasons} initialNick={profileNick} />
+          <StatisticsPage seasons={catalog?.seasons} initialNick={profileNick} initialSeason={rankingSeason} ownNick={account.profile?.nick} />
         ) : page === "account" ? (
-          <AccountPage account={account} onProfile={(nick) => { setProfileNick(nick); navigate("statistics"); }} />
+          <AccountPage account={account} onProfile={openStatistics} />
         ) : page === "prism" ? (
           <PrismPage prism={prism} catalog={catalog} onOpenError={showOpenError} onRollback={packs.rollback} packBusy={packs.busy} />
         ) : (

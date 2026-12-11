@@ -4,6 +4,7 @@ use reqwest::{redirect::Policy, Client};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
 pub mod auth;
+mod background;
 mod players;
 pub use players::{PlayerProfile, Standings};
 
@@ -125,9 +126,12 @@ impl PortalClient {
         Self::decode(response).await
     }
 
-    async fn decode<T: DeserializeOwned>(
-        mut response: reqwest::Response,
-    ) -> Result<T, CatalogError> {
+    async fn decode<T: DeserializeOwned>(response: reqwest::Response) -> Result<T, CatalogError> {
+        serde_json::from_slice(&Self::read_body(response).await?)
+            .map_err(|_| CatalogError::InvalidResponse)
+    }
+
+    async fn read_body(mut response: reqwest::Response) -> Result<Vec<u8>, CatalogError> {
         let mut body = Vec::new();
         const MAX_RESPONSE_BYTES: usize = 2 * 1024 * 1024;
         while let Some(chunk) = response.chunk().await.map_err(|_| CatalogError::Network)? {
@@ -136,7 +140,7 @@ impl PortalClient {
             }
             body.extend_from_slice(&chunk);
         }
-        serde_json::from_slice(&body).map_err(|_| CatalogError::InvalidResponse)
+        Ok(body)
     }
 }
 

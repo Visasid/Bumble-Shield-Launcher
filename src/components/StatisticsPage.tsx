@@ -45,8 +45,10 @@ function LookupError({ cause, notFound, retry }: { cause: unknown; notFound: str
   );
 }
 
-export function StatisticsPage({ seasons, initialNick }: { seasons?: Catalog["seasons"]; initialNick?: string }) {
-  const [chosenSeason, setChosenSeason] = useState<string>();
+export function StatisticsPage({ seasons, initialNick, initialSeason, ownNick }: {
+  seasons?: Catalog["seasons"]; initialNick?: string; initialSeason?: string; ownNick?: string;
+}) {
+  const [chosenSeason, setChosenSeason] = useState(initialSeason);
   const [lookup, setLookup] = useState(initialNick ? { nick: initialNick, request: 1 } : undefined);
   const [query, setQuery] = useState(initialNick ?? "");
   const [invalid, setInvalid] = useState(false);
@@ -116,15 +118,15 @@ export function StatisticsPage({ seasons, initialNick }: { seasons?: Catalog["se
               </select>
             </div>
           </div>
-          <Leaderboard key={seasonId} seasonId={seasonId} seasonName={seasonName} onPlayer={openPlayer} />
+          <Leaderboard key={seasonId} seasonId={seasonId} seasonName={seasonName} ownNick={ownNick} onPlayer={openPlayer} />
         </section>
       )}
     </section>
   );
 }
 
-function Leaderboard({ seasonId, seasonName, onPlayer }: {
-  seasonId: string; seasonName: string; onPlayer: (nick: string) => void;
+function Leaderboard({ seasonId, seasonName, ownNick, onPlayer }: {
+  seasonId: string; seasonName: string; ownNick?: string; onPlayer: (nick: string) => void;
 }) {
   const { state, retry } = useLookup(readStandings, seasonId);
   if (state.kind === "loading") return <p className="notice" role="status">Загружаем рейтинг…</p>;
@@ -143,15 +145,19 @@ function Leaderboard({ seasonId, seasonName, onPlayer }: {
             <th scope="col">Смерти</th><th scope="col">Очки</th>
           </tr></thead>
           <tbody>
-            {state.data.players.map((player) => (
-              <tr key={player.nick}>
-                <td>{numbers.format(player.place)}</td>
-                <th scope="row"><button type="button" className="player-link"
-                  onClick={() => onPlayer(player.nick)}><RankingAvatar nick={player.nick} />{player.nick} <ArrowUpRight size={14} /></button></th>
-                <td>{numbers.format(player.hours)}</td><td>{numbers.format(player.deaths)}</td>
-                <td className="ranking-score">{numbers.format(player.score)}</td>
-              </tr>
-            ))}
+            {state.data.players.map((player) => {
+              const ownRow = ownNick?.toLowerCase() === player.nick.toLowerCase();
+              return (
+                <tr key={player.nick} className={ownRow ? "ranking-self" : undefined}>
+                  <td>{numbers.format(player.place)}</td>
+                  <th scope="row"><button type="button" className="player-link"
+                    onClick={() => onPlayer(player.nick)}><RankingAvatar nick={player.nick} />{player.nick} <ArrowUpRight size={14} /></button>
+                    {ownRow && <span className="ranking-self-label">Ты</span>}</th>
+                  <td>{numbers.format(player.hours)}</td><td>{numbers.format(player.deaths)}</td>
+                  <td className="ranking-score">{numbers.format(player.score)}</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
