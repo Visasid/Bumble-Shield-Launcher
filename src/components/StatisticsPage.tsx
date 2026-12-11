@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
-import { ArrowLeft, ArrowUpRight, CircleAlert, RefreshCw, Search, UserRound } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, CircleAlert, Clock, RefreshCw, Search, Skull, Sparkles, Trophy } from "lucide-react";
 import {
   playerImage, playerNick, portalErrorStatus, readPlayer, readStandings,
   type Catalog, type PlayerProfile, type PlayerStats,
 } from "../portal";
-import { formatDate } from "./PackCatalog";
+import { formatDate, SeasonIcon } from "./PackCatalog";
 
 const numbers = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
 
@@ -45,10 +45,10 @@ function LookupError({ cause, notFound, retry }: { cause: unknown; notFound: str
   );
 }
 
-export function StatisticsPage({ seasons }: { seasons?: Catalog["seasons"] }) {
+export function StatisticsPage({ seasons, initialNick }: { seasons?: Catalog["seasons"]; initialNick?: string }) {
   const [chosenSeason, setChosenSeason] = useState<string>();
-  const [lookup, setLookup] = useState<{ nick: string; request: number }>();
-  const [query, setQuery] = useState("");
+  const [lookup, setLookup] = useState(initialNick ? { nick: initialNick, request: 1 } : undefined);
+  const [query, setQuery] = useState(initialNick ?? "");
   const [invalid, setInvalid] = useState(false);
   const profileHeading = useRef<HTMLHeadingElement>(null);
   const seasonSelect = useRef<HTMLSelectElement>(null);
@@ -101,7 +101,7 @@ export function StatisticsPage({ seasons }: { seasons?: Catalog["seasons"] }) {
             setLookup(undefined);
           }}><ArrowLeft size={16} /> К рейтингу</button>
           <h2 id="player-title" className="visually-hidden" ref={profileHeading} tabIndex={-1}>Профиль игрока {lookup.nick}</h2>
-          <ProfilePane key={lookup.request} nick={lookup.nick} seasons={seasons?.seasons ?? []} />
+          <ProfilePane key={lookup.request} nick={lookup.nick} seasons={seasons} />
         </section>
       ) : (
         <section aria-labelledby="ranking-title">
@@ -159,65 +159,85 @@ function Leaderboard({ seasonId, seasonName, onPlayer }: {
   );
 }
 
-function ProfilePane({ nick, seasons }: { nick: string; seasons: Catalog["seasons"]["seasons"] }) {
+function ProfilePane({ nick, seasons }: { nick: string; seasons?: Catalog["seasons"] }) {
   const { state, retry } = useLookup(readPlayer, nick);
   if (state.kind === "loading") return <p className="notice" role="status">Загружаем профиль…</p>;
   if (state.kind === "error") return <LookupError cause={state.cause} notFound={`Игрок «${nick}» не найден. Проверьте ник и попробуйте ещё раз.`} retry={retry} />;
   return <PlayerCard profile={state.data} seasons={seasons} />;
 }
 
-function PlayerCard({ profile, seasons }: { profile: PlayerProfile; seasons: Catalog["seasons"]["seasons"] }) {
-  const [avatarFailed, setAvatarFailed] = useState(false);
+function color(value?: string | null) {
+  return value && /^#[\da-f]{6}$/i.test(value) ? value : undefined;
+}
+
+function PlayerCard({ profile, seasons }: { profile: PlayerProfile; seasons?: Catalog["seasons"] }) {
   const [skinFailed, setSkinFailed] = useState(false);
-  const avatar = playerImage(profile.nick, profile.avatarUrl, "avatar");
   const skin = playerImage(profile.nick, profile.skinPreviewUrl, "body");
-  const order = new Map(seasons.map((season, index) => [season.id, index]));
-  const rankColor = /^#[\da-f]{6}$/i.test(profile.rank?.color ?? "") ? profile.rank?.color : undefined;
+  const order = new Map(seasons?.seasons.map((season, index) => [season.id, { season, index }]));
   const records = [...profile.stats].sort((a, b) => (
-    (order.get(a.seasonId) ?? seasons.length) - (order.get(b.seasonId) ?? seasons.length)
+    (order.get(a.seasonId)?.index ?? order.size) - (order.get(b.seasonId)?.index ?? order.size)
   ));
   return (
     <article className="player-profile">
-      <div className="prism-panel player-identity">
-        <div className="player-identity-head">
-          <span className="player-avatar" aria-hidden="true">
-            {avatar && !avatarFailed
-              ? <img src={avatar} alt="" width="44" height="44" referrerPolicy="no-referrer" onError={() => setAvatarFailed(true)} />
-              : <UserRound size={24} />}
-          </span>
-          <div>
-            <h3>{profile.nick}</h3>
-            {profile.rank && <span className="player-rank" style={{ "--rank-color": rankColor } as CSSProperties}>{profile.rank.name}</span>}
+      <div className="profile-sidebar">
+        <section className="prism-panel player-identity" style={{ "--rank-color": color(profile.rank?.color) } as CSSProperties}>
+          <h2>{profile.nick}</h2>
+          {profile.rank && <p className="player-rank"><span aria-hidden="true" /> {profile.rank.name}</p>}
+          <div className="skin-preview">
+            {skin && !skinFailed
+              ? <img src={skin} alt={`Скин игрока ${profile.nick}`} width="112" height="269"
+                  referrerPolicy="no-referrer" onError={() => setSkinFailed(true)} />
+              : <p className="prism-note">Изображение скина недоступно.</p>}
           </div>
-        </div>
-        <p className="prism-note">На портале с {formatDate(profile.registeredAt)}</p>
-        <div className="skin-preview">
-          {skin && !skinFailed
-            ? <img src={skin} alt={`Скин игрока ${profile.nick}`} width="112" height="269"
-                referrerPolicy="no-referrer" onError={() => setSkinFailed(true)} />
-            : <p className="prism-note">Изображение скина недоступно.</p>}
-        </div>
+          <p className="registration-date">Дата регистрации<br /><time dateTime={profile.registeredAt}>{formatDate(profile.registeredAt)}</time></p>
+        </section>
+        {profile.eternal && <StatsCard name="Вечный сезон" stats={profile.eternal} theme={seasons?.eternal} />}
       </div>
-      <section className="profile-stats" aria-label="Показатели игрока">
-        {profile.eternal && <StatsCard name="Вечный сервер" stats={profile.eternal} />}
-        {records.map((stats) => (
-          <StatsCard key={stats.seasonId} name={seasons[order.get(stats.seasonId) ?? -1]?.name ?? `Сезон ${stats.seasonId}`} stats={stats} />
-        ))}
-        {!profile.eternal && records.length === 0 && <p className="notice">У игрока пока нет записей рейтинга.</p>}
+      <section className="profile-stats" aria-labelledby="season-stats-title">
+        <h2 id="season-stats-title">Статистика по сезонам</h2>
+        {records.map((stats) => {
+          const season = order.get(stats.seasonId)?.season;
+          const dates = season && (season.ends ? `${formatDate(season.starts)} — ${formatDate(season.ends)}` : `С ${formatDate(season.starts)}`);
+          return <StatsCard key={stats.seasonId} name={season?.name ?? `Сезон ${stats.seasonId}`}
+            stats={stats} theme={season} dates={dates} current={stats.seasonId === seasons?.currentId} />;
+        })}
+        {records.length === 0 && <p className="notice">Статистики по сезонам пока нет.</p>}
       </section>
     </article>
   );
 }
 
-function StatsCard({ name, stats }: { name: string; stats: PlayerStats }) {
+const metrics = [
+  { field: "place", label: "Место в топе", Icon: Trophy },
+  { field: "score", label: "Счёт", Icon: Sparkles },
+  { field: "hours", label: "Наигранные часы", Icon: Clock },
+  { field: "deaths", label: "Смерти", Icon: Skull },
+] as const;
+
+function StatsCard({ name, stats, theme, dates, current }: {
+  name: string;
+  stats: PlayerStats;
+  theme?: Catalog["seasons"]["eternal"];
+  dates?: string;
+  current?: boolean;
+}) {
+  const colors = { "--frame-start": color(theme?.color1), "--frame-end": color(theme?.color2) } as CSSProperties;
   return (
-    <article className="prism-panel stats-card">
-      <h3>{name}</h3>
+    <article className={`prism-panel stats-card${current ? " current-season" : ""}`} style={colors}>
+      <header className="profile-season-head">
+        {dates && <SeasonIcon season={theme} channel="regular" />}
+        <div>
+          {current && <small>Текущий сезон</small>}
+          <h3>{name}</h3>
+          {dates && <small>{dates}</small>}
+        </div>
+      </header>
       <dl className="profile-metrics">
-        <div><dt>Место</dt><dd>{numbers.format(stats.place)}</dd></div>
-        <div><dt>Часы</dt><dd>{numbers.format(stats.hours)}</dd></div>
-        <div><dt>Смерти</dt><dd>{numbers.format(stats.deaths)}</dd></div>
-        <div><dt>Очки</dt><dd>{numbers.format(stats.score)}</dd></div>
+        {metrics.map(({ field, label, Icon }) => (
+          <div className={`metric-${field}`} key={field}>
+            <dt><Icon size={15} aria-hidden="true" /> {label}</dt><dd>{numbers.format(stats[field])}</dd>
+          </div>
+        ))}
       </dl>
     </article>
   );

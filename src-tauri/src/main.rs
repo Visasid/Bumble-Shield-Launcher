@@ -4,6 +4,7 @@ use bumble_portal::{Catalog, CatalogError, PlayerProfile, PortalClient, Standing
 use std::sync::Mutex;
 use tauri::{Manager, State};
 
+mod account;
 mod packs;
 mod prism;
 
@@ -34,7 +35,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
-            let settings = app.path().app_config_dir()?.join("prism.json");
+            let config = app.path().app_config_dir()?;
+            app.manage(account::Account::new(config.join(".portal-account.lock"))?);
+            let settings = config.join("prism.json");
             app.manage(Mutex::new(bumble_prism::Manager::new(settings)));
             let objects = app.path().app_cache_dir()?.join("pack-objects");
             let distribution = bumble_distribution::Distributor::new(objects)
@@ -46,6 +49,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             read_catalog,
             read_standings,
             read_player,
+            account::account_status,
+            account::account_login,
+            account::account_cancel,
+            account::account_logout,
             prism::prism_snapshot,
             prism::prism_action,
             packs::plan_pack,

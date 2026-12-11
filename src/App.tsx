@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight, ArrowUpRight, BarChart3, Box, CalendarDays, Check, CircleAlert,
-  Gamepad2, Globe, Hexagon, House, RefreshCw, WifiOff,
+  Gamepad2, Globe, Hexagon, House, RefreshCw, UserRound, WifiOff,
 } from "lucide-react";
+import { AccountPage, useAccount } from "./components/AccountPage";
 import { ExternalLink } from "./components/ExternalLink";
 import { PackCatalog, ReleaseOverview, SeasonIcon, formatDate } from "./components/PackCatalog";
 import { usePackOperation } from "./components/PackOperation";
@@ -18,6 +19,7 @@ const navigation = [
   { page: "packs", label: "Сборки", Icon: Box },
   { page: "statistics", label: "Статистика", Icon: BarChart3 },
   { page: "seasons", label: "Сезоны", Icon: CalendarDays },
+  { page: "account", label: "Аккаунт", Icon: UserRound },
   { page: "prism", label: "Prism Launcher", Icon: Gamepad2 },
 ] as const;
 type Page = (typeof navigation)[number]["page"];
@@ -49,6 +51,8 @@ function Brand() {
 export function App() {
   const [page, setPage] = useState<Page>("overview");
   const prism = usePrism(true);
+  const account = useAccount();
+  const [profileNick, setProfileNick] = useState<string>();
   const packs = usePackOperation(() => void prism.refresh());
   const [state, setState] = useState<CatalogState>({ kind: "loading" });
   const [reload, setReload] = useState(0);
@@ -66,6 +70,7 @@ export function App() {
 
   function navigate(next: Page) {
     if (next === page) return;
+    if (next !== "statistics") setProfileNick(undefined);
     focusOnNavigation.current = true;
     setPage(next);
   }
@@ -122,7 +127,7 @@ export function App() {
       <main className="content" ref={contentRef}>
         <header className="topbar">
           <span>{navigation.find((item) => item.page === page)?.label}</span>
-          {page !== "prism" && page !== "statistics" && <div className="topbar-actions">
+          {page !== "prism" && page !== "statistics" && page !== "account" && <div className="topbar-actions">
             {state.kind === "ready" && <span className="online"><Check size={14} /> Каталог загружен</span>}
             <button type="button" className="button refresh" disabled={state.kind === "loading"} onClick={refresh}>
               <RefreshCw size={15} className={state.kind === "loading" ? "spinning" : ""} />
@@ -169,7 +174,9 @@ export function App() {
               onOpenError={showOpenError} onPrepare={packs.prepare} onRollback={packs.rollback} busy={packs.busy} />
           </>
         ) : page === "statistics" ? (
-          <StatisticsPage seasons={catalog?.seasons} />
+          <StatisticsPage seasons={catalog?.seasons} initialNick={profileNick} />
+        ) : page === "account" ? (
+          <AccountPage account={account} onProfile={(nick) => { setProfileNick(nick); navigate("statistics"); }} />
         ) : page === "prism" ? (
           <PrismPage prism={prism} catalog={catalog} onOpenError={showOpenError} onRollback={packs.rollback} packBusy={packs.busy} />
         ) : (

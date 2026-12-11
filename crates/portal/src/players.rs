@@ -32,7 +32,7 @@ pub struct SeasonalStats {
     pub stats: PlayerStats,
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Rank {
     pub name: String,
     pub color: Option<String>,

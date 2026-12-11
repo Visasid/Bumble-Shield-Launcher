@@ -455,9 +455,13 @@ svg { flex-shrink: 0; }
 .player-link svg { color: var(--highlight); }
 .lookup-error p { flex: 1 1 240px; }
 .back-to-standings { margin-bottom: 10px; }
-.player-profile { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(0, 2fr); align-items: start; gap: 14px; }
-.player-identity-head { display: flex; align-items: center; gap: 10px; }
-.player-identity-head h3 { font-size: 20px; font-weight: 400; }
+.player-profile { display: grid; grid-template-columns: minmax(230px, 1fr) minmax(0, 2fr); align-items: start; gap: 18px; }
+.profile-sidebar, .profile-stats { display: grid; gap: 14px; min-width: 0; }
+.account-panel { max-width: 640px; }
+.account-error { margin-top: 10px; }
+.account-identity { display: flex; align-items: center; gap: 10px; }
+.player-identity { border-color: var(--rank-color, var(--line)); }
+.player-identity h2 { font-size: 26px; }
 .player-avatar {
   flex: 0 0 44px;
   display: grid;
@@ -468,29 +472,42 @@ svg { flex-shrink: 0; }
   color: var(--muted);
 }
 .player-avatar img { object-fit: contain; image-rendering: pixelated; }
-.player-rank { display: inline-block; margin-top: 4px; padding: 1px 6px; border-left: 2px solid var(--rank-color, var(--highlight)); background: var(--inset); font-size: 12px; }
+.player-rank { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; padding: 3px 7px; background: var(--inset); font-size: 12px; }
+.player-rank span { display: inline-block; width: 10px; height: 10px; border: 1px solid var(--muted); border-radius: 50%; background: var(--rank-color, var(--highlight)); }
 .skin-preview {
-  min-height: 220px;
-  margin-top: 12px;
-  padding: 13px;
+  width: min(160px, 100%);
+  min-height: 280px;
+  margin: 13px auto 16px;
+  padding: 12px;
   display: grid;
   place-items: center;
-  background: radial-gradient(ellipse at 50% 60%, #402d4c, var(--inset) 75%);
+  background: var(--inset);
   border: 1px solid var(--line);
-  box-shadow: inset 2px 2px var(--edge);
+  box-shadow: inset 2px 2px var(--edge), inset -2px -2px #59495e;
   text-align: center;
 }
-.skin-preview img { width: auto; height: 225px; max-width: 100%; object-fit: contain; image-rendering: pixelated; }
-.profile-stats { display: grid; gap: 12px; }
-.stats-card h3 { font-size: 16px; font-weight: 400; }
-.profile-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 9px; }
-.profile-metrics div { padding: 6px 8px; background: var(--inset); box-shadow: inset 1px 1px var(--edge); }
-.profile-metrics dt { color: var(--muted); font-size: 11px; }
-.profile-metrics dd { margin-top: 3px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.skin-preview img { width: auto; height: 270px; max-width: 100%; object-fit: contain; image-rendering: pixelated; }
+.registration-date { color: var(--muted); font-size: 12px; }
+.registration-date time { color: #f6edf7; font-size: 14px; }
+.profile-stats > h2 { font-size: clamp(21px, 3vw, 30px); font-weight: 400; }
+.stats-card {
+  border: 2px solid transparent;
+  background: linear-gradient(var(--surface), var(--surface)) padding-box,
+    linear-gradient(125deg, var(--frame-start, var(--line)), var(--frame-end, var(--edge))) border-box;
+}
+.stats-card.current-season { box-shadow: var(--panel-shadow), 0 0 11px color-mix(in srgb, var(--frame-start, var(--accent)) 35%, transparent); }
+.profile-season-head { display: flex; gap: 10px; align-items: center; margin-bottom: 11px; }
+.profile-season-head h3 { font-size: 16px; font-weight: 400; overflow-wrap: anywhere; }
+.profile-season-head small { color: var(--muted); font-size: 11px; }
+.profile-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 118px), 1fr)); gap: 6px; }
+.profile-metrics div { padding: 6px 8px; background: var(--inset); box-shadow: inset 2px 2px var(--edge); }
+.profile-metrics dt { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 11px; }
+.profile-metrics dd { margin-top: 4px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.metric-place svg { color: #ffce68; }
+.metric-score svg { color: #9bdd76; }
+.metric-hours svg { color: #88cfea; }
+.metric-deaths svg { color: #e7b2ae; }
 
 @media (max-width: 690px) {
   .player-profile { grid-template-columns: 1fr; }
-}
-@media (max-width: 445px) {
-  .profile-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

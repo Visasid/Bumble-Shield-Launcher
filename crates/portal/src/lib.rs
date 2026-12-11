@@ -3,6 +3,7 @@ use std::time::Duration;
 use reqwest::{redirect::Policy, Client};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
+pub mod auth;
 mod players;
 pub use players::{PlayerProfile, Standings};
 
@@ -89,13 +90,9 @@ pub struct PortalClient {
 
 impl PortalClient {
     pub fn new() -> Result<Self, reqwest::Error> {
-        let http = Client::builder()
-            .timeout(Duration::from_secs(12))
-            .connect_timeout(Duration::from_secs(5))
-            .redirect(Policy::none())
-            .user_agent(concat!("BumbleShieldLauncher/", env!("CARGO_PKG_VERSION")))
-            .build()?;
-        Ok(Self { http })
+        Ok(Self {
+            http: http_builder().build()?,
+        })
     }
 
     pub async fn catalog(&self) -> Result<Catalog, CatalogError> {
@@ -115,7 +112,7 @@ impl PortalClient {
     }
 
     async fn get<T: DeserializeOwned>(&self, origin: &str, path: &str) -> Result<T, CatalogError> {
-        let mut response = self
+        let response = self
             .http
             .get(format!("{origin}{path}"))
             .header(reqwest::header::ACCEPT, "application/json")
@@ -125,6 +122,12 @@ impl PortalClient {
         if !response.status().is_success() {
             return Err(CatalogError::Status(response.status().as_u16()));
         }
+        Self::decode(response).await
+    }
+
+    async fn decode<T: DeserializeOwned>(
+        mut response: reqwest::Response,
+    ) -> Result<T, CatalogError> {
         let mut body = Vec::new();
         const MAX_RESPONSE_BYTES: usize = 2 * 1024 * 1024;
         while let Some(chunk) = response.chunk().await.map_err(|_| CatalogError::Network)? {
@@ -135,6 +138,14 @@ impl PortalClient {
         }
         serde_json::from_slice(&body).map_err(|_| CatalogError::InvalidResponse)
     }
+}
+
+fn http_builder() -> reqwest::ClientBuilder {
+    Client::builder()
+        .timeout(Duration::from_secs(12))
+        .connect_timeout(Duration::from_secs(5))
+        .redirect(Policy::none())
+        .user_agent(concat!("BumbleShieldLauncher/", env!("CARGO_PKG_VERSION")))
 }
 
 #[cfg(test)]
