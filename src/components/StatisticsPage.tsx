@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
-import { ArrowLeft, ArrowUpRight, CircleAlert, Clock, RefreshCw, Search, Skull, Sparkles, Trophy } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, CircleAlert, Clock, RefreshCw, Search, Skull, Sparkles, Trophy, UserRound } from "lucide-react";
 import {
-  playerImage, playerNick, portalErrorStatus, readPlayer, readStandings,
+  playerImage, playerImageUrl, playerNick, portalErrorStatus, readPlayer, readStandings,
   type Catalog, type PlayerProfile, type PlayerStats,
 } from "../portal";
 import { formatDate, SeasonIcon } from "./PackCatalog";
@@ -147,7 +147,7 @@ function Leaderboard({ seasonId, seasonName, onPlayer }: {
               <tr key={player.nick}>
                 <td>{numbers.format(player.place)}</td>
                 <th scope="row"><button type="button" className="player-link"
-                  onClick={() => onPlayer(player.nick)}>{player.nick} <ArrowUpRight size={14} /></button></th>
+                  onClick={() => onPlayer(player.nick)}><RankingAvatar nick={player.nick} />{player.nick} <ArrowUpRight size={14} /></button></th>
                 <td>{numbers.format(player.hours)}</td><td>{numbers.format(player.deaths)}</td>
                 <td className="ranking-score">{numbers.format(player.score)}</td>
               </tr>
@@ -156,6 +156,20 @@ function Leaderboard({ seasonId, seasonName, onPlayer }: {
         </table>
       </div>
     </div>
+  );
+}
+
+function RankingAvatar({ nick }: { nick: string }) {
+  const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
+  const url = playerImageUrl(nick, "avatar");
+  return (
+    <span className="player-avatar ranking-avatar" aria-hidden="true">
+      {status !== "ready" && <UserRound size={16} />}
+      {url && status !== "failed" && <img src={url} alt="" width="28" height="28"
+        className={status === "loading" ? "avatar-loading" : undefined}
+        loading="lazy" decoding="async" referrerPolicy="no-referrer"
+        onLoad={() => setStatus("ready")} onError={() => setStatus("failed")} />}
+    </span>
   );
 }
 

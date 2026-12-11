@@ -95,10 +95,15 @@ export async function readPlayer(nick: string): Promise<PlayerProfile> {
   return profile;
 }
 
-export function playerImage(nick: string, url: string | null, kind: "avatar" | "body") {
+export function playerImageUrl(nick: string, kind: "avatar" | "body") {
+  if (!playerNick.test(nick)) return null;
   const size = kind === "avatar" ? 64 : 160;
-  const expected = `https://mc-heads.net/${kind}/${nick}/${size}`;
-  return playerNick.test(nick) && url === expected ? expected : null;
+  return `https://mc-heads.net/${kind}/${nick}/${size}`;
+}
+
+export function playerImage(nick: string, url: string | null, kind: "avatar" | "body") {
+  const expected = playerImageUrl(nick, kind);
+  return url === expected ? expected : null;
 }
 
 export function portalErrorStatus(error: unknown) {

@@ -452,7 +452,7 @@ svg { flex-shrink: 0; }
   cursor: pointer;
 }
 .player-link:hover, .player-link:focus-visible { color: #ffc3b5; text-decoration: underline; text-underline-offset: 3px; }
-.player-link svg { color: var(--highlight); }
+.player-link > svg { color: var(--highlight); }
 .lookup-error p { flex: 1 1 240px; }
 .back-to-standings { margin-bottom: 10px; }
 .player-profile { display: grid; grid-template-columns: minmax(230px, 1fr) minmax(0, 2fr); align-items: start; gap: 18px; }
@@ -472,6 +472,8 @@ svg { flex-shrink: 0; }
   color: var(--muted);
 }
 .player-avatar img { object-fit: contain; image-rendering: pixelated; }
+.ranking-avatar { position: relative; flex-basis: 28px; width: 28px; height: 28px; }
+.ranking-avatar .avatar-loading { position: absolute; visibility: hidden; }
 .player-rank { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; padding: 3px 7px; background: var(--inset); font-size: 12px; }
 .player-rank span { display: inline-block; width: 10px; height: 10px; border: 1px solid var(--muted); border-radius: 50%; background: var(--rank-color, var(--highlight)); }
 .skin-preview {
