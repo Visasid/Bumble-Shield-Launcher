@@ -96,7 +96,6 @@ export function App({ background }: { background?: string }) {
   }
 
   const activeSeason = catalog?.seasons.seasons.find((season) => season.id === catalog.seasons.currentId);
-  const personalSeason = activeSeason ?? catalog?.seasons.eternal;
   const hasLocal = boundInstances(prism, "regular").length > 0 || boundInstances(prism, "eternal").length > 0;
   const showOpenError = () => setOpenError(true);
 
@@ -175,11 +174,11 @@ export function App({ background }: { background?: string }) {
                 </div>
               </div>
             </section>
-            {!offline && account.profile && personalSeason ? (
-              <MySeason key={`${account.profile.id}:${account.profile.nick}:${personalSeason.id}`}
-                account={account.profile} season={personalSeason}
-                onProfile={() => openStatistics(account.profile?.nick, personalSeason.id)}
-                onRanking={() => openStatistics(undefined, personalSeason.id)} />
+            {!offline && account.profile && catalog ? (
+              <MySeason key={`${account.profile.id}:${account.profile.nick}`}
+                account={account.profile} active={activeSeason} eternal={catalog.seasons.eternal}
+                onProfile={(id) => openStatistics(account.profile?.nick, id)}
+                onRanking={(id) => openStatistics(undefined, id)} />
             ) : !offline && account.native && account.profile === null && (
               <MySeasonSignIn onAccount={() => navigate("account")} />
             )}

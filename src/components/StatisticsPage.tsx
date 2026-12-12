@@ -1,3 +1,4 @@
+import { color, seasonFrame } from "./seasonFrame";
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { ArrowLeft, ArrowUpRight, CircleAlert, Clock, RefreshCw, Search, Skull, Sparkles, Trophy, UserRound } from "lucide-react";
 import {
@@ -186,10 +187,6 @@ function ProfilePane({ nick, seasons }: { nick: string; seasons?: Catalog["seaso
   return <PlayerCard profile={state.data} seasons={seasons} />;
 }
 
-function color(value?: string | null) {
-  return value && /^#[\da-f]{6}$/i.test(value) ? value : undefined;
-}
-
 function PlayerCard({ profile, seasons }: { profile: PlayerProfile; seasons?: Catalog["seasons"] }) {
   const [skinFailed, setSkinFailed] = useState(false);
   const skin = playerImage(profile.nick, profile.skinPreviewUrl, "body");
@@ -241,9 +238,8 @@ function StatsCard({ name, stats, theme, dates, current }: {
   dates?: string;
   current?: boolean;
 }) {
-  const colors = { "--frame-start": color(theme?.color1), "--frame-end": color(theme?.color2) } as CSSProperties;
   return (
-    <article className={`prism-panel stats-card${current ? " current-season" : ""}`} style={colors}>
+    <article className={`prism-panel stats-card${current ? " current-season" : ""}`} style={seasonFrame(theme)}>
       <header className="profile-season-head">
         {dates && <SeasonIcon season={theme} channel="regular" />}
         <div>

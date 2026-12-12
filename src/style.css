@@ -522,6 +522,7 @@ svg { flex-shrink: 0; }
   align-items: center;
   gap: 14px 18px;
 }
+.my-season + .my-season { margin-top: 12px; }
 .my-season-heading { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .my-season-heading h2 { font-size: 18px; }
 .my-season-heading p { margin-top: 4px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
