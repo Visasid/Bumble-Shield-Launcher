@@ -56,7 +56,7 @@ export function formatBytes(size: number) {
   return `${(size / 1024 ** 3).toLocaleString("ru-RU", { maximumFractionDigits: 2 })} ГБ`;
 }
 
-export function usePackOperation(onChanged: () => void) {
+export function usePackOperation(onChanged: () => void, offline: boolean) {
   const [selection, setSelection] = useState<PackSelection>();
   const [plan, setPlan] = useState<Plan>();
   const [progress, setProgress] = useState<Progress>();
@@ -163,7 +163,8 @@ export function usePackOperation(onChanged: () => void) {
             {plan.sideBySide && (
               <p className="prism-note">Новый экземпляр будет установлен рядом. Миры, настройки и сторонние моды останутся в прежнем экземпляре.</p>
             )}
-            <button type="button" className="button play pack-button" onClick={() => void apply()}>
+            {offline && plan.downloadBytes > 0 && <p className="prism-note">Дождитесь подключения к сайту для загрузки файлов.</p>}
+            <button type="button" className="button play pack-button" disabled={offline && plan.downloadBytes > 0} onClick={() => void apply()}>
               {plan.adopt ? <HardDrive size={16} /> : <Download size={16} />}
               {plan.adopt ? "Подтвердить привязку" : plan.sideBySide ? "Установить рядом" : "Установить сборку"}
             </button>

@@ -47,7 +47,8 @@ function releaseTheme(catalog: Catalog | undefined, channel: Channel) {
   return catalog?.seasons.seasons.find((season) => season.id === catalog.releases.regular?.seasonId);
 }
 
-export function ReleaseOverview({ catalog, prism, onManage }: {
+export function ReleaseOverview({ offline, catalog, prism, onManage }: {
+  offline: boolean;
   catalog?: Catalog;
   prism: Prism;
   onManage: (channel: Channel) => void;
@@ -57,6 +58,7 @@ export function ReleaseOverview({ catalog, prism, onManage }: {
       {channels.map((channel) => {
         const release = catalog?.releases[channel];
         const installed = boundInstances(prism, channel);
+        if (!catalog && !installed.length) return null;
         return (
           <article className="release-card" key={channel}>
             <header className="release-head">
@@ -65,8 +67,11 @@ export function ReleaseOverview({ catalog, prism, onManage }: {
                 <p>{channelLabels[channel]}</p>
                 <h3>{release?.title ?? installed[0]?.instance.name ?? "Сборка"}</h3>
               </div>
-              {release?.version && <span className="version">{release.version}</span>}
+              {!offline && release?.version && <span className="version">{release.version}</span>}
             </header>
+            {offline && installed.length > 0 && <p className="prism-note">
+              {installed.map(({ binding }) => `${binding.variant === "lite" ? "Lite" : "Основная"} · выпуск ${binding.releaseId}`).join(" / ")}
+            </p>}
             {catalog && !release && <p className="empty">Сборка ещё не опубликована.</p>}
             {(release || installed.length > 0) && (
               <div className="release-actions">
@@ -83,7 +88,8 @@ export function ReleaseOverview({ catalog, prism, onManage }: {
   );
 }
 
-export function PackCatalog({ catalog, channel, onChannel, prism, onPrism, onOpenError, onPrepare, onRollback, busy }: {
+export function PackCatalog({ offline, catalog, channel, onChannel, prism, onPrism, onOpenError, onPrepare, onRollback, busy }: {
+  offline: boolean;
   catalog?: Catalog;
   channel: Channel;
   onChannel: (channel: Channel) => void;
@@ -129,12 +135,13 @@ export function PackCatalog({ catalog, channel, onChannel, prism, onPrism, onOpe
         </header>
       )}
       {catalog && !release && <p className="notice manager-notice">Сборка ещё не опубликована.</p>}
+      {offline && !variants.length && <p className="notice">Для этого сервера нет локальных сборок. Выберите другой сервер или откройте Prism Launcher.</p>}
       <div className="pack-list">
         {variants.map((variant) => {
           const local = installed.find(({ binding }) => binding.variant === variant);
           const rollback = prism.data?.rollback.find((binding) => binding.channel === channel && binding.variant === variant &&
             binding.dataDir === installation?.dataDir && prism.data?.instances.some((instance) => instance.path === binding.instancePath && instance.launchable));
-          return <PackVariant key={variant} {...{ channel, variant, release, prism, local, rollback, busy, onPrepare, onRollback, onOpenError }} />;
+          return <PackVariant key={variant} {...{ channel, variant, release: offline ? undefined : release, prism, local, rollback, busy, onPrepare, onRollback, onOpenError }} />;
         })}
       </div>
     </section>
@@ -167,6 +174,7 @@ function PackVariant({ channel, variant, release, prism, local, rollback, busy, 
           {newer ? "Доступно обновление" : local ? "Установлена" : "Нет привязки"}
         </span>}
       </header>
+      {!release && !local && <p className="prism-note">Для установки нужна связь с сайтом.</p>}
       {local && (
         <dl className="release-details">
           <div><dt>Экземпляр Prism</dt><dd>{local.instance.name}</dd></div>

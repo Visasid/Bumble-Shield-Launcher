@@ -131,14 +131,16 @@ export function portalErrorStatus(error: unknown) {
   }
 }
 
-export async function readCatalog(): Promise<Catalog> {
-  if (isTauri()) return invoke<Catalog>("read_catalog");
+export type CatalogView = { catalog: Catalog; savedAt: number; offline: boolean };
+
+export async function readCatalog(): Promise<CatalogView> {
+  if (isTauri()) return invoke<CatalogView>("read_catalog");
 
   const [releases, seasons] = await Promise.all([
     read<Catalog["releases"]>("releases"),
     read<Catalog["seasons"]>("seasons"),
   ]);
-  return { releases, seasons };
+  return { catalog: { releases, seasons }, savedAt: Math.floor(Date.now() / 1000), offline: false };
 }
 
 export function portalUrl(path: string | null, kind: "download" | "icon"): string | null {

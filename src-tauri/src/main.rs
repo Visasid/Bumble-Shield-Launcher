@@ -1,6 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use bumble_portal::{Catalog, CatalogError, PlayerProfile, PortalClient, Standings};
+use bumble_portal::{CatalogError, CatalogView, PlayerProfile, PortalClient, Standings};
 use std::sync::Mutex;
 use tauri::{Manager, State};
 
@@ -45,10 +45,17 @@ async fn read_hero_background(app: tauri::AppHandle) -> Result<tauri::ipc::Respo
 async fn read_catalog(
     app: tauri::AppHandle,
     portal: State<'_, PortalClient>,
-) -> Result<Catalog, CatalogError> {
-    let catalog = portal.catalog().await?;
-    notifications::observe(&app, &catalog.releases);
-    Ok(catalog)
+) -> Result<CatalogView, CatalogError> {
+    let path = app
+        .path()
+        .app_cache_dir()
+        .ok()
+        .map(|dir| dir.join("catalog-v1.json"));
+    let view = portal.catalog_with_cache(path.as_deref()).await?;
+    if !view.offline {
+        notifications::observe(&app, &view.catalog.releases);
+    }
+    Ok(view)
 }
 
 #[tauri::command]

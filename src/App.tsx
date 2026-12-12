@@ -12,7 +12,8 @@ import { PrismPage } from "./components/PrismPage";
 import { Notifications } from "./components/Notifications";
 import { SettingsPage } from "./components/SettingsPage";
 import { StatisticsPage } from "./components/StatisticsPage";
-import { readCatalog, site, type Catalog, type Channel, type SeasonTheme } from "./portal";
+import { useCatalog } from "./useCatalog";
+import { site, type Channel, type SeasonTheme } from "./portal";
 import { boundInstances, usePrism } from "./prism";
 
 import serverIcon from "./assets/server-icon.png";
@@ -27,21 +28,6 @@ const navigation = [
   { page: "settings", label: "Настройки", Icon: Settings },
 ] as const;
 type Page = (typeof navigation)[number]["page"];
-
-type CatalogState =
-  | { kind: "loading" }
-  | { kind: "ready"; catalog: Catalog }
-  | { kind: "error"; message: string };
-
-function describeError(error: unknown) {
-  if (error === "invalid_response" || error instanceof SyntaxError) {
-    return "Сайт вернул данные в неожиданном формате.";
-  }
-  if (typeof error === "object" && error !== null && "status" in error) {
-    return `Сайт вернул ошибку HTTP ${String(error.status)}.`;
-  }
-  return "Проверьте подключение к интернету и попробуйте ещё раз.";
-}
 
 function Brand() {
   return (
@@ -59,9 +45,13 @@ export function App({ background }: { background?: string }) {
   const account = useAccount();
   const [profileNick, setProfileNick] = useState<string>();
   const [rankingSeason, setRankingSeason] = useState<string>();
-  const packs = usePackOperation(() => void prism.refresh());
-  const [state, setState] = useState<CatalogState>({ kind: "loading" });
-  const [reload, setReload] = useState(0);
+  const { catalog, offline, checking, message, savedAt, reload } = useCatalog();
+  const packs = usePackOperation(() => void prism.refresh(), offline);
+  const wasOffline = useRef(false);
+  useEffect(() => {
+    if (wasOffline.current && !offline && catalog) void account.run("status");
+    wasOffline.current = offline;
+  }, [offline, catalog, account.run]);
   const [openError, setOpenError] = useState(false);
   const [channel, setChannel] = useState<Channel>("regular");
   const contentRef = useRef<HTMLElement>(null);
@@ -90,15 +80,6 @@ export function App({ background }: { background?: string }) {
     navigate("packs");
   }
 
-  useEffect(() => {
-    let active = true;
-    void readCatalog().then(
-      (catalog) => { if (active) setState({ kind: "ready", catalog }); },
-      (error: unknown) => { if (active) setState({ kind: "error", message: describeError(error) }); },
-    );
-    return () => { active = false; };
-  }, [reload]);
-
   function openStatistics(nick?: string, seasonId?: string) {
     setProfileNick(nick);
     setRankingSeason(seasonId);
@@ -107,11 +88,9 @@ export function App({ background }: { background?: string }) {
 
   function refresh() {
     setOpenError(false);
-    setState({ kind: "loading" });
-    setReload((count) => count + 1);
+    reload();
   }
 
-  const catalog = state.kind === "ready" ? state.catalog : undefined;
   const activeSeason = catalog?.seasons.seasons.find((season) => season.id === catalog.seasons.currentId);
   const personalSeason = activeSeason ?? catalog?.seasons.eternal;
   const hasLocal = boundInstances(prism, "regular").length > 0 || boundInstances(prism, "eternal").length > 0;
@@ -145,11 +124,11 @@ export function App({ background }: { background?: string }) {
         <header className="topbar">
           <span>{navigation.find((item) => item.page === page)?.label}</span>
           <div className="topbar-actions">
-          {page !== "settings" && page !== "prism" && page !== "statistics" && page !== "account" && <>
-            {state.kind === "ready" && <span className="online"><Check size={14} /> Каталог загружен</span>}
-            <button type="button" className="button refresh" disabled={state.kind === "loading"} onClick={refresh}>
-              <RefreshCw size={15} className={state.kind === "loading" ? "spinning" : ""} />
-              <span>{state.kind === "loading" ? "Загрузка…" : "Обновить"}</span>
+          {!offline && page !== "settings" && page !== "prism" && page !== "statistics" && page !== "account" && <>
+            {catalog && <span className="online"><Check size={14} /> Каталог загружен</span>}
+            <button type="button" className="button refresh" disabled={checking} onClick={refresh}>
+              <RefreshCw size={15} className={checking ? "spinning" : ""} />
+              <span>{checking ? "Загрузка…" : "Обновить"}</span>
             </button>
           </>}
           <Notifications onPacks={() => { refresh(); navigate("packs"); }}
@@ -157,6 +136,14 @@ export function App({ background }: { background?: string }) {
           </div>
         </header>
 
+        {offline && <div className="notice offline" role="status">
+          <WifiOff size={20} />
+          <div><strong>Автономный режим</strong>
+            <p>{savedAt ? `Каталог на ${new Date(savedAt * 1000).toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" })}. ` : ""}
+              {message} {checking ? "Проверяем связь…" : "Повторим через 30 секунд."}</p>
+          </div>
+          <button type="button" className="button quiet" disabled={checking} onClick={refresh}>Повторить</button>
+        </div>}
         {packs.panel}
         {prism.error && <p className="banner" role="alert"><CircleAlert size={18} /> {prism.error}</p>}
         {openError && <p className="banner" role="alert"><CircleAlert size={18} /> Не удалось открыть системный браузер.</p>}
@@ -170,7 +157,7 @@ export function App({ background }: { background?: string }) {
                 <p className="hero-platform">Minecraft Java Edition</p>
                 <h1 id="hero-title" tabIndex={-1}>Bumble <em>Shield</em></h1>
                 {activeSeason && <button type="button" className="hero-season" onClick={() => navigate("seasons")}>
-                  <SeasonIcon season={activeSeason} channel="regular" /> Текущий сезон · {activeSeason.name}
+                  <SeasonIcon season={activeSeason} channel="regular" /> {offline ? "Сезон" : "Текущий сезон"} · {activeSeason.name}
                 </button>}
                 <div className="hero-actions">
                   <button type="button" className="button play" onClick={() => navigate("packs")}>
@@ -179,39 +166,45 @@ export function App({ background }: { background?: string }) {
                 </div>
               </div>
             </section>
-            {account.profile && personalSeason ? (
+            {!offline && account.profile && personalSeason ? (
               <MySeason key={`${account.profile.id}:${account.profile.nick}:${personalSeason.id}`}
                 account={account.profile} season={personalSeason}
                 onProfile={() => openStatistics(account.profile?.nick, personalSeason.id)}
                 onRanking={() => openStatistics(undefined, personalSeason.id)} />
-            ) : account.native && account.profile === null && (
+            ) : !offline && account.native && account.profile === null && (
               <MySeasonSignIn onAccount={() => navigate("account")} />
             )}
             <section className="section" aria-labelledby="releases-heading">
               <header className="section-head">
-                <h2 id="releases-heading">Серверы</h2>
+                <h2 id="releases-heading">{offline && !catalog ? "Установленные сборки" : "Серверы"}</h2>
                 <button type="button" className="text-button" onClick={() => navigate("seasons")}>
                   Все сезоны <ArrowRight size={16} />
                 </button>
               </header>
-              {!catalog && <CatalogNotice state={state} retry={refresh} />}
-              {(catalog || hasLocal) && <ReleaseOverview catalog={catalog} prism={prism} onManage={manage} />}
+              {!catalog && !offline && <LoadingCatalog />}
+              {offline && !catalog && !hasLocal && <div className="notice">
+                <span>Нет привязанных сборок. Установленные экземпляры доступны в разделе Prism Launcher.</span>
+                <button className="button quiet" type="button" onClick={() => navigate("prism")}>Открыть раздел Prism</button>
+              </div>}
+              {(catalog || hasLocal) && <ReleaseOverview offline={offline} catalog={catalog} prism={prism} onManage={manage} />}
             </section>
           </>
         ) : page === "packs" ? (
           <>
-            {!catalog && <CatalogNotice state={state} retry={refresh} />}
-            <PackCatalog catalog={catalog} channel={channel} onChannel={setChannel} prism={prism} onPrism={() => navigate("prism")}
+            {!catalog && !offline && <LoadingCatalog />}
+            <PackCatalog offline={offline} catalog={catalog} channel={channel} onChannel={setChannel} prism={prism} onPrism={() => navigate("prism")}
               onOpenError={showOpenError} onPrepare={packs.prepare} onRollback={packs.rollback} busy={packs.busy} />
           </>
         ) : page === "statistics" ? (
+          offline ? <section><h1 tabIndex={-1}>Статистика</h1>
+            <p className="notice">Для просмотра рейтингов и профилей нужна связь с сайтом.</p></section> :
           <StatisticsPage seasons={catalog?.seasons} initialNick={profileNick} initialSeason={rankingSeason} ownNick={account.profile?.nick} />
         ) : page === "account" ? (
-          <AccountPage account={account} onProfile={openStatistics} />
+          <AccountPage offline={offline} account={account} onProfile={openStatistics} />
         ) : page === "settings" ? (
           <SettingsPage showAlerts={showAlerts} />
         ) : page === "prism" ? (
-          <PrismPage prism={prism} catalog={catalog} onOpenError={showOpenError} onRollback={packs.rollback} packBusy={packs.busy} />
+          <PrismPage prism={prism} catalog={offline ? undefined : catalog} onOpenError={showOpenError} onRollback={packs.rollback} packBusy={packs.busy} />
         ) : (
           <section className="section seasons-page" aria-labelledby="seasons-heading">
             <header className="section-head page-heading"><h1 id="seasons-heading" tabIndex={-1}>Сезоны</h1></header>
@@ -220,14 +213,14 @@ export function App({ background }: { background?: string }) {
                 <SeasonRow season={catalog.seasons.eternal} channel="eternal" label="Вечный сервер" />
                 {catalog.seasons.seasons.map((season) => (
                   <SeasonRow key={season.id} season={season} channel="regular"
-                    label={season.id === catalog.seasons.currentId ? "Текущий сезон" : undefined}
+                    label={!offline && season.id === catalog.seasons.currentId ? "Текущий сезон" : undefined}
                     dates={season.ends
                       ? `${formatDate(season.starts)} — ${formatDate(season.ends)}`
                       : `С ${formatDate(season.starts)}`}
                   />
                 ))}
               </div>
-            ) : <CatalogNotice state={state} retry={refresh} />}
+            ) : offline ? <p className="notice">Список сезонов появится после подключения к сайту.</p> : <LoadingCatalog />}
           </section>
         )}
       </main>
@@ -235,16 +228,8 @@ export function App({ background }: { background?: string }) {
   );
 }
 
-function CatalogNotice({ state, retry }: { state: CatalogState; retry: () => void }) {
-  if (state.kind === "ready") return null;
-  if (state.kind === "loading") return <p className="notice" role="status">Загружаем каталог Bumble Shield…</p>;
-  return (
-    <div className="notice" role="alert">
-      <WifiOff size={23} />
-      <div><strong>Каталог недоступен</strong><p>{state.message}</p></div>
-      <button type="button" className="button quiet" onClick={retry}>Повторить</button>
-    </div>
-  );
+function LoadingCatalog() {
+  return <p className="notice" role="status">Загружаем каталог Bumble Shield…</p>;
 }
 
 function SeasonRow({ season, channel, label, dates }: {

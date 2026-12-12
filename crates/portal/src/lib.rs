@@ -5,6 +5,8 @@ use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
 pub mod auth;
 pub mod background;
+mod snapshot;
+pub use snapshot::CatalogView;
 mod players;
 pub use players::{PlayerProfile, Standings};
 
@@ -36,7 +38,9 @@ pub enum Channel {
 
 #[derive(Debug, Deserialize, Serialize)]
 pub struct Releases {
+    #[serde(deserialize_with = "Deserialize::deserialize")]
     pub regular: Option<Release>,
+    #[serde(deserialize_with = "Deserialize::deserialize")]
     pub eternal: Option<Release>,
 }
 
@@ -69,7 +73,7 @@ pub struct Seasons {
     pub eternal: SeasonTheme,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Deserialize, Serialize)]
 pub struct Catalog {
     pub releases: Releases,
     pub seasons: Seasons,
@@ -97,22 +101,22 @@ impl PortalClient {
     }
 
     pub async fn catalog(&self) -> Result<Catalog, CatalogError> {
-        self.catalog_at(ORIGIN).await
+        Ok(self.catalog_with_cache(None).await?.catalog)
     }
 
     pub async fn releases(&self) -> Result<Releases, CatalogError> {
         self.get(ORIGIN, "/api/v1/releases").await
     }
 
-    async fn catalog_at(&self, origin: &str) -> Result<Catalog, CatalogError> {
-        let (releases, seasons) = tokio::try_join!(
-            self.get(origin, "/api/v1/releases"),
-            self.get(origin, "/api/v1/seasons"),
-        )?;
-        Ok(Catalog { releases, seasons })
+    async fn get<T: DeserializeOwned>(&self, origin: &str, path: &str) -> Result<T, CatalogError> {
+        Self::decode(self.json_response(origin, path).await?).await
     }
 
-    async fn get<T: DeserializeOwned>(&self, origin: &str, path: &str) -> Result<T, CatalogError> {
+    async fn json_response(
+        &self,
+        origin: &str,
+        path: &str,
+    ) -> Result<reqwest::Response, CatalogError> {
         let response = self
             .http
             .get(format!("{origin}{path}"))
@@ -123,7 +127,7 @@ impl PortalClient {
         if !response.status().is_success() {
             return Err(CatalogError::Status(response.status().as_u16()));
         }
-        Self::decode(response).await
+        Ok(response)
     }
 
     async fn decode<T: DeserializeOwned>(response: reqwest::Response) -> Result<T, CatalogError> {
@@ -187,6 +191,7 @@ mod tests {
 
         let channels: Releases =
             serde_json::from_str(r#"{"regular":null,"eternal":null}"#).unwrap();
+        assert!(serde_json::from_str::<Releases>("{}").is_err());
         assert!(channels.regular.is_none() && channels.eternal.is_none());
     }
 

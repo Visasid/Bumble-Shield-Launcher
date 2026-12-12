@@ -53,7 +53,7 @@ export function useAccount() {
   return { native, profile, action, error, run, cancel: () => void invoke("account_cancel") };
 }
 
-export function AccountPage({ account, onProfile }: { account: ReturnType<typeof useAccount>; onProfile: (nick: string) => void }) {
+export function AccountPage({ offline, account, onProfile }: { offline: boolean; account: ReturnType<typeof useAccount>; onProfile: (nick: string) => void }) {
   const { native, profile, action, error, run, cancel } = account;
   const avatar = profile && playerImage(profile.nick, profile.avatarUrl, "avatar");
   const [failedAvatar, setFailedAvatar] = useState<string>();
@@ -74,15 +74,15 @@ export function AccountPage({ account, onProfile }: { account: ReturnType<typeof
               <div><h2>{profile.nick}</h2>{profile.rank && <p className="prism-note">{profile.rank.name}</p>}</div>
             </div>
           ) : (
-            <p className="prism-note">Подтвердите вход на сайте Bumble Shield в системном браузере.</p>
+            <p className="prism-note">{offline ? "Для входа нужна связь с сайтом." : "Подтвердите вход на сайте Bumble Shield в системном браузере."}</p>
           )}
           <div className="prism-actions">
             {profile ? (
-              <button type="button" className="button play" onClick={() => onProfile(profile.nick)}>
+              <button type="button" className="button play" disabled={offline} onClick={() => onProfile(profile.nick)}>
                 Открыть мой профиль <ArrowUpRight size={16} />
               </button>
             ) : (
-              <button type="button" className="button play" disabled={Boolean(action)} onClick={() => void run("login")}>
+              <button type="button" className="button play" disabled={offline || Boolean(action)} onClick={() => void run("login")}>
                 <LogIn size={16} /> Войти через сайт
               </button>
             )}

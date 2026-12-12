@@ -591,3 +591,8 @@ svg { flex-shrink: 0; }
 .inbox article svg { color: var(--highlight); }
 .inbox article p { margin: 6px 0; }
 .inbox time { color: var(--muted); font-size: 12px; }
+
+.offline { margin-bottom: 18px; border-left: 3px solid #f3bb76; }
+.offline > svg { color: #f3bb76; }
+.offline > div { flex: 1 1 250px; }
+.offline p { font-size: 12px; }
