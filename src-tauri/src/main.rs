@@ -5,6 +5,7 @@ use std::sync::Mutex;
 use tauri::{Manager, State};
 
 mod account;
+mod notifications;
 mod packs;
 mod prism;
 mod settings;
@@ -41,8 +42,13 @@ async fn read_hero_background(app: tauri::AppHandle) -> Result<tauri::ipc::Respo
 }
 
 #[tauri::command]
-async fn read_catalog(portal: State<'_, PortalClient>) -> Result<Catalog, CatalogError> {
-    portal.catalog().await
+async fn read_catalog(
+    app: tauri::AppHandle,
+    portal: State<'_, PortalClient>,
+) -> Result<Catalog, CatalogError> {
+    let catalog = portal.catalog().await?;
+    notifications::observe(&app, &catalog.releases);
+    Ok(catalog)
 }
 
 #[tauri::command]
@@ -66,6 +72,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .manage(PortalClient::new()?)
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             let config = app.path().app_config_dir()?;
             app.manage(account::Account::new(config.join(".portal-account.lock"))?);
@@ -76,10 +83,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .map_err(|_| std::io::Error::other("Could not initialize the download client"))?;
             app.manage(packs::Service::new(distribution));
             settings::setup(app.handle(), config.join("desktop.json"));
+            notifications::setup(app.handle(), config.join("notifications.json"));
             Ok(())
         })
         .on_window_event(settings::window_event)
         .invoke_handler(tauri::generate_handler![
+            notifications::notifications,
             settings::desktop_settings,
             settings::save_settings,
             read_catalog,

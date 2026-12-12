@@ -1,3 +1,4 @@
+use crate::notifications::Kind;
 use serde::{Deserialize, Serialize};
 use std::{fs, path::PathBuf, sync::Mutex};
 use tauri::{
@@ -15,11 +16,13 @@ enum GameAction {
     Tray,
 }
 
-#[derive(Default, Clone, Copy, Serialize, Deserialize)]
+#[derive(Default, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Preferences {
     close_to_tray: bool,
     game: GameAction,
+    #[serde(default)]
+    muted: Vec<Kind>,
 }
 
 pub struct Desktop {
@@ -79,7 +82,7 @@ mod startup {
 #[tauri::command]
 pub fn desktop_settings(state: State<'_, Desktop>) -> Result<View, ()> {
     Ok(View {
-        prefs: *state.prefs.lock().map_err(|_| ())?,
+        prefs: state.prefs.lock().map_err(|_| ())?.clone(),
         tray: state.tray,
         startup: startup::status(),
     })
@@ -208,4 +211,11 @@ pub fn launched(app: &AppHandle) {
             }
         }
     }
+}
+
+pub fn enabled(app: &AppHandle, kind: Kind) -> bool {
+    app.state::<Desktop>()
+        .prefs
+        .lock()
+        .is_ok_and(|prefs| !prefs.muted.contains(&kind))
 }

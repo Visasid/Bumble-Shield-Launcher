@@ -3,6 +3,7 @@ use std::sync::{
     Arc, Mutex,
 };
 
+use crate::notifications::{publish, Kind};
 use bumble_distribution::{Distributor, Error, Plan, Progress, Summary};
 use bumble_portal::PortalClient;
 use bumble_prism::{Binding, Channel, ManagedRelease, Manager, Variant};
@@ -91,6 +92,34 @@ pub async fn plan_pack(
     variant: Variant,
     release_id: u64,
 ) -> Result<Preview> {
+    let result = prepare(&app, channel, variant, release_id).await;
+    report_error(&app, &result, "Не удалось проверить сборку");
+    result
+}
+
+fn report_error<T>(app: &AppHandle, result: &Result<T>, title: &str) {
+    if let Err(code) = result {
+        let detail = match code.as_str() {
+            "cancelled" | "busy" => return,
+            "network" => "Проверьте подключение и повторите попытку.",
+            "space" => "Недостаточно места на диске.",
+            "signature" | "hash" => "Файлы не прошли проверку подлинности.",
+            "registration_failed" => {
+                "Привяжите готовый экземпляр вручную в разделе Prism Launcher."
+            }
+            _ => "Подробности доступны в окне лаунчера.",
+        };
+        publish(app, Kind::Error, title, detail);
+    }
+}
+
+async fn prepare(
+    app: &AppHandle,
+    channel: Channel,
+    variant: Variant,
+    release_id: u64,
+) -> Result<Preview> {
+    let app = app.clone();
     let service = app.state::<Service>();
     let op = service.begin()?;
     service
@@ -149,6 +178,12 @@ pub async fn plan_pack(
 
 #[tauri::command]
 pub async fn apply_pack(app: AppHandle, id: u64, progress: Events<Progress>) -> Result<()> {
+    let result = install(app.clone(), id, progress).await;
+    report_error(&app, &result, "Не удалось установить сборку");
+    result
+}
+
+async fn install(app: AppHandle, id: u64, progress: Events<Progress>) -> Result<()> {
     let service = app.state::<Service>();
     let operation = service.begin()?;
     let Prepared { plan, title, .. } = service
@@ -176,12 +211,25 @@ pub async fn apply_pack(app: AppHandle, id: u64, progress: Events<Progress>) -> 
         if current != plan.target {
             return Err(failure(Error::ContextChanged));
         }
+        let name: String = title
+            .chars()
+            .filter(|c| !c.is_control())
+            .take(100)
+            .collect();
+        let name = if manifest.variant_id == Variant::Lite {
+            format!("{name} · Lite")
+        } else {
+            name
+        };
         let mut last_event = None;
         let path = tauri::async_runtime::block_on(distributor.install(
             &plan,
             &title,
             &operation.cancelled,
             |event| {
+                if event.stage == "publishing" && event.network_bytes > 0 {
+                    publish(&app, Kind::Download, "Файлы загружены и проверены", &name);
+                }
                 if event.stage != "downloading"
                     || last_event
                         .is_none_or(|last: std::time::Instant| last.elapsed().as_millis() >= 100)
@@ -207,7 +255,10 @@ pub async fn apply_pack(app: AppHandle, id: u64, progress: Events<Progress>) -> 
         let manager = state.lock().map_err(|_| failure(Error::Storage))?;
         manager
             .register_managed(&path, &plan.target, binding)
-            .map_err(|_| "registration_failed".to_owned())
+            .map_err(|_| "registration_failed".to_owned())?;
+        drop(manager);
+        publish(&app, Kind::Install, "Сборка готова к запуску", &name);
+        Ok(())
     })
     .await
     .map_err(|_| failure(Error::Storage))?
@@ -229,6 +280,20 @@ pub fn cancel_pack(service: tauri::State<'_, Service>) -> Result<()> {
 
 #[tauri::command]
 pub async fn rollback_pack(app: AppHandle, channel: Channel, variant: Variant) -> Result<()> {
+    let result = rollback(app.clone(), channel, variant).await;
+    report_error(&app, &result, "Не удалось вернуть предыдущую сборку");
+    if result.is_ok() {
+        publish(
+            &app,
+            Kind::Install,
+            "Откат завершён",
+            "Предыдущий экземпляр снова привязан к сборке.",
+        );
+    }
+    result
+}
+
+async fn rollback(app: AppHandle, channel: Channel, variant: Variant) -> Result<()> {
     let operation = app.state::<Service>().begin()?;
     tauri::async_runtime::spawn_blocking(move || {
         let _operation = operation;

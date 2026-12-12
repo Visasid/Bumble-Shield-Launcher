@@ -565,3 +565,29 @@ svg { flex-shrink: 0; }
   .preferences label:has(select) { grid-template-columns: auto 1fr; }
   .preferences select { grid-column: 2; justify-self: start; }
 }
+
+.preferences h2 { margin-top: 16px; }
+.inbox-trigger { position: relative; padding-inline: 10px; }
+.inbox-trigger span {
+  position: absolute; top: -8px; right: -7px; padding: 2px 4px; min-width: 18px;
+  background: var(--accent); color: var(--edge); font-size: 11px; border: 1px solid var(--edge);
+}
+.inbox {
+  width: min(520px, 92vw); max-height: 76vh; padding: 0 20px;
+  color: inherit; background: var(--surface); border: 2px solid var(--line); box-shadow: var(--panel-shadow);
+}
+.inbox::backdrop { background: #100d15bb; }
+.inbox header, .inbox footer {
+  display: flex; align-items: center; gap: 16px; padding: 16px 0;
+  position: sticky; background: var(--surface); z-index: 1;
+}
+.inbox header { top: 0; }
+.inbox footer { bottom: 0; flex-wrap: wrap; }
+.inbox h2 { margin-right: auto; font-size: 20px; }
+.inbox .button { margin-left: auto; }
+.inbox > p { padding: 24px 0 40px; text-align: center; color: var(--muted); }
+.inbox article { display: flex; gap: 14px; padding: 15px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.inbox article.unread { background: var(--inset); box-shadow: inset 3px 0 var(--accent); }
+.inbox article svg { color: var(--highlight); }
+.inbox article p { margin: 6px 0; }
+.inbox time { color: var(--muted); font-size: 12px; }

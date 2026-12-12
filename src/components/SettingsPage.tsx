@@ -1,11 +1,17 @@
 import { useEffect, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { Gamepad2, Monitor, Power } from "lucide-react";
+import { BellRing, CircleAlert, Download, Gamepad2, Monitor, PackageCheck, Power } from "lucide-react";
 
-type Preferences = { closeToTray: boolean; game: "keep" | "minimize" | "tray" };
+const categories = [
+  ["release", "Новые версии сборок", "Проверять выпуски при обновлении каталога и каждые 15 минут.", BellRing],
+  ["download", "Завершение загрузки", "Когда скачанные файлы прошли проверку.", Download],
+  ["install", "Установка и откат", "Когда сборка готова к запуску в Prism Launcher.", PackageCheck],
+  ["error", "Ошибки сборок", "Если проверка, установка или откат завершились ошибкой.", CircleAlert],
+] as const;
+type Preferences = { muted: string[]; closeToTray: boolean; game: "keep" | "minimize" | "tray" };
 type Desktop = Preferences & { tray: boolean; startup: boolean | null };
 
-export function SettingsPage() {
+export function SettingsPage({ showAlerts }: { showAlerts: boolean }) {
   const [data, setData] = useState<Desktop>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
@@ -14,12 +20,18 @@ export function SettingsPage() {
     if (isTauri()) void invoke<Desktop>("desktop_settings").then(setData, () => setError(true));
   }, []);
 
-  async function save(change: Preferences | boolean) {
+  const loaded = !!data;
+  useEffect(() => {
+    if (showAlerts && loaded) document.getElementById("alerts")?.scrollIntoView();
+  }, [showAlerts, loaded]);
+
+  async function save(change: Partial<Preferences> | boolean) {
+    if (!data) return;
     setBusy(true);
     setError(false);
     try {
       setData(await invoke<Desktop>("save_settings", typeof change === "boolean"
-        ? { startup: change } : { prefs: change }));
+        ? { startup: change } : { prefs: { closeToTray: data.closeToTray, game: data.game, muted: data.muted, ...change } }));
     } catch {
       setError(true);
     } finally {
@@ -58,6 +70,14 @@ export function SettingsPage() {
         <input type="checkbox" role="switch" checked={data.startup} disabled={busy}
           onChange={e => void save(e.target.checked)} />
       </label>}
+      <h2 id="alerts">Уведомления</h2>
+      <p>История доступна по значку колокольчика. Когда лаунчер в фоне, уведомления также отправляются в систему.</p>
+      {categories.map(([kind, title, description, Icon]) => <label key={kind}>
+        <Icon /><span>{title}<small>{description}</small></span>
+        <input type="checkbox" role="switch" checked={!data.muted.includes(kind)} disabled={busy}
+          onChange={e => void save({ muted: e.target.checked
+            ? data.muted.filter(item => item !== kind) : [...data.muted, kind] })} />
+      </label>)}
     </>}
     <p role="status">{error ? "Не удалось прочитать или сохранить настройки." :
       data && (busy ? "Сохраняем…" : "Изменения сохраняются автоматически.")}</p>

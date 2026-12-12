@@ -9,6 +9,7 @@ import { ExternalLink } from "./components/ExternalLink";
 import { PackCatalog, ReleaseOverview, SeasonIcon, formatDate } from "./components/PackCatalog";
 import { usePackOperation } from "./components/PackOperation";
 import { PrismPage } from "./components/PrismPage";
+import { Notifications } from "./components/Notifications";
 import { SettingsPage } from "./components/SettingsPage";
 import { StatisticsPage } from "./components/StatisticsPage";
 import { readCatalog, site, type Catalog, type Channel, type SeasonTheme } from "./portal";
@@ -52,6 +53,7 @@ function Brand() {
 }
 
 export function App({ background }: { background?: string }) {
+  const [showAlerts, setShowAlerts] = useState(false);
   const [page, setPage] = useState<Page>("overview");
   const prism = usePrism(true);
   const account = useAccount();
@@ -74,6 +76,7 @@ export function App({ background }: { background?: string }) {
 
   function navigate(next: Page) {
     if (next === page) return;
+    setShowAlerts(false);
     if (next !== "statistics") {
       setProfileNick(undefined);
       setRankingSeason(undefined);
@@ -141,13 +144,17 @@ export function App({ background }: { background?: string }) {
       <main className="content" ref={contentRef}>
         <header className="topbar">
           <span>{navigation.find((item) => item.page === page)?.label}</span>
-          {page !== "settings" && page !== "prism" && page !== "statistics" && page !== "account" && <div className="topbar-actions">
+          <div className="topbar-actions">
+          {page !== "settings" && page !== "prism" && page !== "statistics" && page !== "account" && <>
             {state.kind === "ready" && <span className="online"><Check size={14} /> Каталог загружен</span>}
             <button type="button" className="button refresh" disabled={state.kind === "loading"} onClick={refresh}>
               <RefreshCw size={15} className={state.kind === "loading" ? "spinning" : ""} />
               <span>{state.kind === "loading" ? "Загрузка…" : "Обновить"}</span>
             </button>
-          </div>}
+          </>}
+          <Notifications onPacks={() => { refresh(); navigate("packs"); }}
+            onSettings={() => { navigate("settings"); setShowAlerts(true); document.getElementById("alerts")?.scrollIntoView(); }} />
+          </div>
         </header>
 
         {packs.panel}
@@ -202,7 +209,7 @@ export function App({ background }: { background?: string }) {
         ) : page === "account" ? (
           <AccountPage account={account} onProfile={openStatistics} />
         ) : page === "settings" ? (
-          <SettingsPage />
+          <SettingsPage showAlerts={showAlerts} />
         ) : page === "prism" ? (
           <PrismPage prism={prism} catalog={catalog} onOpenError={showOpenError} onRollback={packs.rollback} packBusy={packs.busy} />
         ) : (

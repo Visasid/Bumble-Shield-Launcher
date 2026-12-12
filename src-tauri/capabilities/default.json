@@ -3,7 +3,7 @@
   "identifier": "main-window",
   "description": "Open Bumble Shield pages and release downloads in the system browser.",
   "windows": ["main"],
-  "permissions": [{
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten", {
     "identifier": "opener:allow-open-url",
     "allow": [
       { "url": "https://bumbles.mooo.com/" },
