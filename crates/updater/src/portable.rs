@@ -144,7 +144,7 @@ fn running_copy_survives_failed_upgrade() {
     if let Some(dir) = env::var_os(CHILD) {
         let path = env::current_exe().unwrap();
         assert_eq!(
-            path,
+            path.canonicalize().unwrap(),
             Path::new(&dir)
                 .join("test-launcher.exe")
                 .canonicalize()

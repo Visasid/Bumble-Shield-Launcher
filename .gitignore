@@ -5,3 +5,5 @@ target/
 *.tsbuildinfo
 src-tauri/gen/
 .DS_Store
+*.key
+.bumble-signing/

@@ -6,6 +6,22 @@ use tokio::sync::Mutex;
 pub type Pending = Mutex<Option<Offer>>;
 type Result<T> = std::result::Result<T, &'static str>;
 
+#[cfg(windows)]
+fn nsis_directory(parent: &std::path::Path) -> bool {
+    use winreg::{enums::*, RegKey};
+    if !parent.join("uninstall.exe").is_file() {
+        return false;
+    }
+    let key = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Bumble Shield Launcher";
+    [HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE].iter().any(|&hive| {
+        RegKey::predef(hive)
+            .open_subkey(key)
+            .and_then(|k| k.get_value::<String, _>("InstallLocation"))
+            .and_then(|dir| std::fs::canonicalize(dir.trim_matches('"')))
+            .is_ok_and(|dir| parent.canonicalize().is_ok_and(|path| path == dir))
+    }) || parent.file_name() == Some(std::ffi::OsStr::new("Bumble Shield Launcher"))
+}
+
 fn target(_app: &AppHandle) -> Result<&'static str> {
     if cfg!(debug_assertions) {
         return Err("unsupported");
@@ -18,9 +34,7 @@ fn target(_app: &AppHandle) -> Result<&'static str> {
     {
         let exe = std::env::current_exe().map_err(|_| "disk")?;
         let parent = exe.parent().ok_or("disk")?;
-        if parent.join("uninstall.exe").is_file()
-            && parent.file_name() == Some(std::ffi::OsStr::new("Bumble Shield Launcher"))
-        {
+        if nsis_directory(parent) {
             return Ok("windows-x86_64-nsis");
         }
         if exe
