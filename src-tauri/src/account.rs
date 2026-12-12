@@ -131,8 +131,15 @@ async fn delete_refresh() -> Result<(), AccountError> {
 
 #[tauri::command]
 pub async fn account_status(
+    app: AppHandle,
     service: State<'_, Account>,
 ) -> Result<Option<AccountProfile>, AccountError> {
+    let result = run_status(service).await;
+    crate::diagnostics::outcome(&app, "account_status", &result);
+    result
+}
+
+async fn run_status(service: State<'_, Account>) -> Result<Option<AccountProfile>, AccountError> {
     let mut active = service.active.try_lock().map_err(|_| AccountError::Busy)?;
     let _vault_lock = service.lock_vault()?;
     let Some(refresh) = read_refresh().await? else {
@@ -165,6 +172,15 @@ pub async fn account_status(
 
 #[tauri::command]
 pub async fn account_login(
+    app: AppHandle,
+    service: State<'_, Account>,
+) -> Result<AccountProfile, AccountError> {
+    let result = run_login(app.clone(), service).await;
+    crate::diagnostics::outcome(&app, "account_login", &result);
+    result
+}
+
+async fn run_login(
     app: AppHandle,
     service: State<'_, Account>,
 ) -> Result<AccountProfile, AccountError> {
@@ -209,7 +225,16 @@ pub fn account_cancel(service: State<'_, Account>) {
 }
 
 #[tauri::command]
-pub async fn account_logout(service: State<'_, Account>) -> Result<(), AccountError> {
+pub async fn account_logout(
+    app: AppHandle,
+    service: State<'_, Account>,
+) -> Result<(), AccountError> {
+    let result = run_logout(service).await;
+    crate::diagnostics::outcome(&app, "account_logout", &result);
+    result
+}
+
+async fn run_logout(service: State<'_, Account>) -> Result<(), AccountError> {
     let mut active = service.active.try_lock().map_err(|_| AccountError::Busy)?;
     let _vault_lock = service.lock_vault()?;
     if let Some(token) = read_refresh().await? {

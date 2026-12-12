@@ -531,3 +531,41 @@ fn canonical_dir(path: &Path) -> Result<PathBuf, Error> {
 
 #[cfg(test)]
 mod tests;
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Health {
+    connected: bool,
+    scan_failed: bool,
+    instances: usize,
+    launchable: usize,
+    broken_bindings: usize,
+}
+
+impl Snapshot {
+    pub fn health(&self) -> Health {
+        let broken_bindings = self
+            .bindings
+            .iter()
+            .filter(|binding| {
+                self.installation
+                    .as_ref()
+                    .is_some_and(|p| p.data_dir == binding.data_dir)
+                    && !self.instances.iter().any(|entry| {
+                        entry.instance.path == binding.instance_path && entry.instance.launchable
+                    })
+            })
+            .count();
+        Health {
+            connected: self.installation.is_some(),
+            scan_failed: self.scan_failed,
+            instances: self.instances.len(),
+            launchable: self
+                .instances
+                .iter()
+                .filter(|entry| entry.instance.launchable)
+                .count(),
+            broken_bindings,
+        }
+    }
+}

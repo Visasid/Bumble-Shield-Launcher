@@ -51,6 +51,12 @@ fn lifetime(headers: &HeaderMap) -> u64 {
 fn save(path: &Path, catalog: &Catalog, saved_at: u64, ttl: u64) -> std::io::Result<()> {
     let dir = path.parent().ok_or(std::io::ErrorKind::InvalidInput)?;
     fs::create_dir_all(dir)?;
+    let guard = fs::File::options()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(dir.join(".catalog.lock"))?;
+    fs2::FileExt::try_lock_exclusive(&guard)?;
     let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
     serde_json::to_writer(
         &mut tmp,

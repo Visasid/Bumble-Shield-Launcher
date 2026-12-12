@@ -406,3 +406,47 @@ async fn adoption_preserves_existing_settings_and_rejects_automatic_downgrade() 
         Err(Error::Downgrade)
     ));
 }
+
+#[test]
+fn audit_distinguishes_custom_settings_from_damage_and_preserves_every_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let game = dir.path().join("game");
+    fs::create_dir_all(game.join("mods")).unwrap();
+    fs::create_dir_all(game.join("config")).unwrap();
+    fs::write(game.join("mods/a.jar"), b"bad").unwrap();
+    fs::write(game.join("config/local.toml"), b"user").unwrap();
+    let mut local = target(dir.path());
+    local.source_game_dir = Some(game.clone());
+    local.source_matches_components = true;
+    local.previous = Some(Binding {
+        channel: Channel::Regular,
+        variant: Variant::Standard,
+        release_id: 8,
+        data_dir: dir.path().into(),
+        instance_path: dir.path().into(),
+        managed_release: None,
+    });
+    let release = verified(
+        vec![
+            file("mods/a.jar", b"new", Policy::Replace),
+            file("mods/b.jar", b"other", Policy::Replace),
+            file("config/local.toml", b"seed", Policy::InstallIfMissing),
+        ],
+        8,
+    );
+    let status = release.audit(&local).unwrap();
+    assert_eq!(
+        (
+            status.files,
+            status.changed,
+            status.customized,
+            status.missing
+        ),
+        (3, 1, 1, 1)
+    );
+    assert_eq!(fs::read(game.join("config/local.toml")).unwrap(), b"user");
+    assert_eq!(fs::read(game.join("mods/a.jar")).unwrap(), b"bad");
+    assert!(!game.join("mods/b.jar").exists());
+    local.previous.as_mut().unwrap().release_id = 7;
+    assert_eq!(release.audit(&local).unwrap_err(), Error::ContextChanged);
+}

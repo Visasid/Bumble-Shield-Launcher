@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  ArrowRight, ArrowUpRight, BarChart3, Box, CalendarDays, Check, CircleAlert,
+  Activity, ArrowRight, ArrowUpRight, BarChart3, Box, CalendarDays, Check, CircleAlert,
   Gamepad2, Globe, Hexagon, House, RefreshCw, Settings, UserRound, WifiOff,
 } from "lucide-react";
+import { DiagnosticsPage } from "./components/DiagnosticsPage";
 import { AccountPage, useAccount } from "./components/AccountPage";
 import { MySeason, MySeasonSignIn } from "./components/MySeason";
 import { ExternalLink } from "./components/ExternalLink";
@@ -25,6 +26,7 @@ const navigation = [
   { page: "seasons", label: "Сезоны", Icon: CalendarDays },
   { page: "account", label: "Аккаунт", Icon: UserRound },
   { page: "prism", label: "Prism Launcher", Icon: Gamepad2 },
+  { page: "diagnostics", label: "Диагностика", Icon: Activity },
   { page: "settings", label: "Настройки", Icon: Settings },
 ] as const;
 type Page = (typeof navigation)[number]["page"];
@@ -124,7 +126,7 @@ export function App({ background }: { background?: string }) {
         <header className="topbar">
           <span>{navigation.find((item) => item.page === page)?.label}</span>
           <div className="topbar-actions">
-          {!offline && page !== "settings" && page !== "prism" && page !== "statistics" && page !== "account" && <>
+          {!offline && page !== "diagnostics" && page !== "settings" && page !== "prism" && page !== "statistics" && page !== "account" && <>
             {catalog && <span className="online"><Check size={14} /> Каталог загружен</span>}
             <button type="button" className="button refresh" disabled={checking} onClick={refresh}>
               <RefreshCw size={15} className={checking ? "spinning" : ""} />
@@ -201,6 +203,9 @@ export function App({ background }: { background?: string }) {
           <StatisticsPage seasons={catalog?.seasons} initialNick={profileNick} initialSeason={rankingSeason} ownNick={account.profile?.nick} />
         ) : page === "account" ? (
           <AccountPage offline={offline} account={account} onProfile={openStatistics} />
+        ) : page === "diagnostics" ? (
+          <DiagnosticsPage prism={prism} offline={offline} checking={checking} reload={reload}
+            blocked={packs.busy || packs.prepared} openPrism={() => navigate("prism")} />
         ) : page === "settings" ? (
           <SettingsPage showAlerts={showAlerts} />
         ) : page === "prism" ? (

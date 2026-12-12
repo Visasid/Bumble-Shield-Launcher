@@ -39,7 +39,7 @@ pub struct Preview {
     summary: Summary,
 }
 
-struct Operation {
+pub(crate) struct Operation {
     jobs: Arc<Mutex<Jobs>>,
     cancelled: Arc<AtomicBool>,
 }
@@ -62,6 +62,10 @@ impl Service {
             jobs: Arc::new(Mutex::new(Jobs::default())),
             next_id: AtomicU64::new(1),
         }
+    }
+
+    pub(crate) fn maintenance(&self) -> std::result::Result<Operation, Error> {
+        self.begin().map_err(|_| Error::Busy)
     }
 
     fn begin(&self) -> Result<Operation> {
@@ -93,6 +97,7 @@ pub async fn plan_pack(
     release_id: u64,
 ) -> Result<Preview> {
     let result = prepare(&app, channel, variant, release_id).await;
+    crate::diagnostics::outcome(&app, "pack_plan", &result);
     report_error(&app, &result, "Не удалось проверить сборку");
     result
 }
@@ -179,6 +184,7 @@ async fn prepare(
 #[tauri::command]
 pub async fn apply_pack(app: AppHandle, id: u64, progress: Events<Progress>) -> Result<()> {
     let result = install(app.clone(), id, progress).await;
+    crate::diagnostics::outcome(&app, "pack_install", &result);
     report_error(&app, &result, "Не удалось установить сборку");
     result
 }
@@ -281,6 +287,7 @@ pub fn cancel_pack(service: tauri::State<'_, Service>) -> Result<()> {
 #[tauri::command]
 pub async fn rollback_pack(app: AppHandle, channel: Channel, variant: Variant) -> Result<()> {
     let result = rollback(app.clone(), channel, variant).await;
+    crate::diagnostics::outcome(&app, "pack_rollback", &result);
     report_error(&app, &result, "Не удалось вернуть предыдущую сборку");
     if result.is_ok() {
         publish(
@@ -302,6 +309,67 @@ async fn rollback(app: AppHandle, channel: Channel, variant: Variant) -> Result<
             .map_err(|_| failure(Error::Storage))?
             .rollback_pack(channel, variant)
             .map_err(failure)
+    })
+    .await
+    .map_err(|_| failure(Error::Storage))?
+}
+
+#[tauri::command]
+pub async fn audit_pack(
+    app: AppHandle,
+    channel: Channel,
+    variant: Variant,
+    release_id: u64,
+) -> Result<bumble_distribution::maintenance::Integrity> {
+    let result = audit(app.clone(), channel, variant, release_id).await;
+    match &result {
+        Ok(report) => crate::diagnostics::audit_result(&app, report),
+        _ => crate::diagnostics::outcome(&app, "pack_integrity", &result),
+    }
+    result
+}
+
+async fn audit(
+    app: AppHandle,
+    channel: Channel,
+    variant: Variant,
+    release_id: u64,
+) -> Result<bumble_distribution::maintenance::Integrity> {
+    let service = app.state::<Service>();
+    let operation = service.begin()?;
+    let releases = app
+        .state::<PortalClient>()
+        .releases()
+        .await
+        .map_err(|_| failure(Error::Network))?;
+    let release = match channel {
+        Channel::Regular => releases.regular,
+        Channel::Eternal => releases.eternal,
+    }
+    .ok_or_else(|| failure(Error::Unavailable))?;
+    if release.id != release_id {
+        return Err("outdated".into());
+    }
+    let verified = service
+        .distribution
+        .manifest(&release, variant)
+        .await
+        .map_err(failure)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let _operation = operation;
+        let manifest = verified.manifest();
+        let target = app
+            .state::<Mutex<Manager>>()
+            .lock()
+            .map_err(|_| failure(Error::Storage))?
+            .install_target(
+                channel,
+                variant,
+                &manifest.minecraft_version,
+                (&manifest.loader.uid, &manifest.loader.version),
+            )
+            .map_err(failure)?;
+        verified.audit(&target).map_err(failure)
     })
     .await
     .map_err(|_| failure(Error::Storage))?

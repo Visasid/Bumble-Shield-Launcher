@@ -5,6 +5,7 @@ use std::sync::Mutex;
 use tauri::{Manager, State};
 
 mod account;
+mod diagnostics;
 mod notifications;
 mod packs;
 mod prism;
@@ -51,7 +52,19 @@ async fn read_catalog(
         .app_cache_dir()
         .ok()
         .map(|dir| dir.join("catalog-v1.json"));
-    let view = portal.catalog_with_cache(path.as_deref()).await?;
+    let result = portal.catalog_with_cache(path.as_deref()).await;
+    diagnostics::record(
+        &app,
+        "catalog",
+        match &result {
+            Ok(view) if view.offline => "offline",
+            Ok(_) => "ok",
+            Err(CatalogError::Status(_)) => "http",
+            Err(CatalogError::Network) => "network",
+            Err(_) => "invalid_response",
+        },
+    );
+    let view = result?;
     if !view.offline {
         notifications::observe(&app, &view.catalog.releases);
     }
@@ -76,6 +89,7 @@ async fn read_player(
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     tauri::Builder::default()
+        .manage(diagnostics::Diagnostics::default())
         .manage(PortalClient::new()?)
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -95,6 +109,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         })
         .on_window_event(settings::window_event)
         .invoke_handler(tauri::generate_handler![
+            diagnostics::diagnose,
+            diagnostics::clear_cache,
+            diagnostics::preview_report,
+            diagnostics::export_report,
+            packs::audit_pack,
             notifications::notifications,
             settings::desktop_settings,
             settings::save_settings,

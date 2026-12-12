@@ -596,3 +596,29 @@ svg { flex-shrink: 0; }
 .offline > svg { color: #f3bb76; }
 .offline > div { flex: 1 1 250px; }
 .offline p { font-size: 12px; }
+
+.diagnostics { display: grid; gap: 16px; }
+.diagnostics .section-head { margin: 0; }
+.diagnostics .prism-panel { margin: 0; }
+.diagnostic-stats { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
+.diagnostic-stats > div {
+  padding: 16px; background: var(--surface); box-shadow: var(--panel-shadow);
+  display: grid; gap: 6px; align-content: start; overflow-wrap: anywhere;
+}
+.diagnostic-stats svg { color: var(--highlight); }
+.diagnostic-stats span, .diagnostic-row span { color: var(--muted); font-size: 13px; }
+.diagnostic-stats strong { font-size: 16px; font-weight: normal; }
+.diagnostic-row { display: flex; align-items: center; gap: 14px; padding-top: 10px; margin-top: 10px; border-top: 1px solid var(--line); }
+.diagnostic-row > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.diagnostic-row .button { min-height: 34px; padding: 5px 10px; }
+.diagnostics .prism-actions { justify-content: space-between; }
+.diagnostics input { accent-color: var(--accent); }
+.diagnostic-status { position: sticky; top: 8px; z-index: 2; background: var(--surface); }
+.diagnostic-dialog { width: min(570px,92vw); color: inherit; background: var(--surface); border: 2px solid var(--line); box-shadow: var(--panel-shadow); padding: 22px; }
+.diagnostic-dialog::backdrop { background: #100d15bb; }
+.diagnostic-dialog h2 { margin-bottom: 16px; font-size: 19px; }
+.diagnostic-dialog pre { padding: 14px; background: var(--inset); overflow: auto; max-height: 50vh; font-size: 12px; }
+@media(max-width: 800px) {
+  .diagnostic-stats > div { padding: 12px; }
+  .diagnostic-row { flex-wrap: wrap; }
+}

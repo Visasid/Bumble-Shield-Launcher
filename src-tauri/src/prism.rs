@@ -18,7 +18,15 @@ pub async fn prism_snapshot(app: AppHandle) -> Result<Snapshot, Error> {
 
 #[tauri::command]
 pub async fn prism_action(app: AppHandle, action: Action) -> Result<Snapshot, Error> {
-    tauri::async_runtime::spawn_blocking(move || {
+    let logger = app.clone();
+    let operation = match &action {
+        Action::Launch { .. } => "game_launch",
+        Action::ImportZip => "prism_import",
+        Action::OpenPrism => "prism_open",
+        Action::OpenFolder { .. } => "folder_open",
+        _ => "prism_settings",
+    };
+    let result = tauri::async_runtime::spawn_blocking(move || {
         let selection = match &action {
             Action::Choose { location } => choose_location(&app, *location)?,
             Action::ImportZip => local_path(
@@ -63,7 +71,9 @@ pub async fn prism_action(app: AppHandle, action: Action) -> Result<Snapshot, Er
         manager.snapshot()
     })
     .await
-    .map_err(|_| Error::Storage)?
+    .map_err(|_| Error::Storage)?;
+    crate::diagnostics::outcome(&logger, operation, &result);
+    result
 }
 
 fn local_path(selection: Option<FilePath>) -> Result<Option<PathBuf>, Error> {

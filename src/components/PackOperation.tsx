@@ -137,7 +137,7 @@ export function usePackOperation(onChanged: () => void, offline: boolean) {
     : progress?.stage === "downloading" ? "Скачиваем файлы…" : "Готовим экземпляр…";
 
   return {
-    busy, prepare, rollback,
+    busy, prepared: phase === "ready", prepare, rollback,
     panel: phase && (
       <section className={`prism-panel pack-operation${busy ? " is-active" : ""}`} aria-label="Операция со сборкой">
         <div className="section-head">

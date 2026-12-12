@@ -1,4 +1,5 @@
 mod download;
+pub mod maintenance;
 mod manifest;
 
 use std::{

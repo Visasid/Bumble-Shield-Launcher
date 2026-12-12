@@ -85,6 +85,10 @@ struct Listing {
     backgrounds: Vec<String>,
 }
 
+pub fn is_background_id(name: &str) -> bool {
+    ID.is_match(name)
+}
+
 fn ids(list: Listing) -> Option<Vec<String>> {
     if list.backgrounds.len() > 128 {
         return None;
