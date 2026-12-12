@@ -14,6 +14,8 @@ interface Plan {
   files: number;
   adopt: boolean;
   sideBySide: boolean;
+  inPlace: boolean;
+  removed: number;
   minecraft: string;
   loader: string;
 }
@@ -27,6 +29,8 @@ interface Progress {
 }
 
 const errorLabels: Record<string, string> = {
+  already_running: "Закройте Minecraft и Prism Launcher. Если состояние игры неизвестно, закройте остальные процессы Java и повторите проверку.",
+  conflict: "Файл игрока совпадает по пути с новым файлом сборки. Обновление остановлено, чтобы сохранить ваши изменения.",
   unavailable: "Выпуск изменился или манифест недоступен. Обновите каталог.",
   manifest: "Манифест содержит неподдерживаемый формат или небезопасные пути.",
   signature: "Подпись манифеста не прошла проверку.",
@@ -160,13 +164,14 @@ export function usePackOperation(onChanged: () => void, offline: boolean) {
               <div><dt>Размер нового экземпляра</dt><dd>{plan.adopt ? "Используется существующий" : formatBytes(plan.installBytes)}</dd></div>
             </dl>
             <p className="prism-note">Minecraft {plan.minecraft} · Загрузчик {plan.loader} · Совпавших файлов {plan.reuseFiles} из {plan.files}</p>
+            {plan.inPlace && <p className="prism-note">Обновление в текущей папке. Устаревших файлов к удалению — {plan.removed}. Миры, настройки и личные файлы будут перенесены. Прежняя копия останется для отката. Закройте Minecraft и Prism Launcher до завершения обновления.</p>}
             {plan.sideBySide && (
               <p className="prism-note">Новый экземпляр будет установлен рядом. Миры, настройки и сторонние моды останутся в прежнем экземпляре.</p>
             )}
             {offline && plan.downloadBytes > 0 && <p className="prism-note">Дождитесь подключения к сайту для загрузки файлов.</p>}
             <button type="button" className="button play pack-button" disabled={offline && plan.downloadBytes > 0} onClick={() => void apply()}>
               {plan.adopt ? <HardDrive size={16} /> : <Download size={16} />}
-              {plan.adopt ? "Подтвердить привязку" : plan.sideBySide ? "Установить рядом" : "Установить сборку"}
+              {plan.adopt ? "Подтвердить привязку" : plan.inPlace ? "Обновить на месте" : plan.sideBySide ? "Установить рядом" : "Установить сборку"}
             </button>
           </>
         )}

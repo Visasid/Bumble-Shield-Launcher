@@ -5,6 +5,7 @@ use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 #[derive(Default)]
 pub(crate) struct JavaProcesses {
     pub game_dirs: Vec<PathBuf>,
+    pub prism: bool,
     pub inaccessible: bool,
 }
 
@@ -28,6 +29,13 @@ pub(crate) fn inspect() -> JavaProcesses {
         .map(|(pid, _)| *pid)
         .collect();
     let mut observed = JavaProcesses::default();
+    observed.prism = system.processes().values().any(|p| {
+        let name = p.name().to_string_lossy().to_ascii_lowercase();
+        matches!(
+            name.as_str(),
+            "prismlauncher" | "prismlauncher.exe" | "prism launcher" | "prismlauncher.a"
+        )
+    });
     if java.is_empty() {
         return observed;
     }

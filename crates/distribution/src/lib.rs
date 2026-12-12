@@ -1,6 +1,7 @@
 mod download;
 pub mod maintenance;
 mod manifest;
+mod patch;
 
 use std::{
     collections::{HashMap, HashSet},
@@ -35,6 +36,7 @@ pub enum Error {
     Busy,
     Cancelled,
     Downgrade,
+    Conflict,
     ContextChanged,
 }
 
@@ -76,6 +78,8 @@ pub struct Summary {
     pub reuse_files: usize,
     pub files: usize,
     pub adopt: bool,
+    pub in_place: bool,
+    pub removed: usize,
     pub side_by_side: bool,
     pub minecraft: String,
     pub loader: String,
@@ -96,6 +100,7 @@ pub struct Plan {
     pub release: Verified,
     sources: HashMap<String, PathBuf>,
     summary: Summary,
+    patch: Option<patch::Patch>,
 }
 
 impl Plan {
@@ -214,6 +219,8 @@ impl Distributor {
             reuse_files: reused,
             files: manifest.files.len(),
             adopt: may_adopt,
+            in_place: false,
+            removed: 0,
             side_by_side: target.source_game_dir.is_some() && !may_adopt,
             minecraft: manifest.minecraft_version.clone(),
             loader: manifest.loader.version.clone(),
@@ -221,6 +228,7 @@ impl Distributor {
         Ok(Plan {
             target,
             release,
+            patch: None,
             sources,
             summary,
         })
@@ -302,6 +310,14 @@ impl Distributor {
         };
         for (index, entry) in manifest.files.iter().enumerate() {
             check_cancel(cancel)?;
+            if plan
+                .patch
+                .as_ref()
+                .is_some_and(|p| p.keep.contains(&entry.path))
+            {
+                notify(progress("preparing", index + 1, delivered));
+                continue;
+            }
             let destination = game.join(&entry.path);
             let folder = destination.parent().ok_or(Error::Manifest)?;
             fs::create_dir_all(folder)?;
@@ -336,7 +352,11 @@ impl Distributor {
             notify(progress("preparing", index + 1, delivered));
         }
         check_cancel(cancel)?;
-        write_prism(staged.path(), plan, title)?;
+        if let Some(patch) = &plan.patch {
+            patch.preserve(staged.path(), cancel)?
+        } else {
+            write_prism(staged.path(), plan, title)?;
+        }
         sync_tree(staged.path())?;
         check_cancel(cancel)?;
         notify(progress("publishing", manifest.files.len(), delivered));

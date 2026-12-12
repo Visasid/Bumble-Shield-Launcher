@@ -212,3 +212,65 @@ fn registers_new_instance_and_rolls_back_binding_without_touching_either_version
         PACK
     );
 }
+
+#[test]
+fn interrupted_patch_uses_previous_tree_only_after_move() {
+    let (_temporary, _, first, manager) = fixture();
+    manager
+        .bind(&first, Channel::Regular, Variant::Standard, 7)
+        .unwrap();
+    let mut settings = manager.load().unwrap();
+    let backup = first.with_extension("backup");
+    let mut previous = settings.bindings[0].clone();
+    previous.instance_path = backup.clone();
+    settings.pending_backup = Some(previous);
+    manager.save(&settings).unwrap();
+    assert_eq!(manager.load().unwrap().bindings[0].instance_path, first);
+    fs::rename(&first, &backup).unwrap();
+    assert_eq!(manager.load().unwrap().bindings[0].instance_path, backup);
+    fs::create_dir(&first).unwrap();
+    assert_eq!(manager.load().unwrap().bindings[0].instance_path, backup);
+}
+
+#[test]
+fn patch_keeps_original_path_and_rolls_back_to_backup() {
+    let (_temporary, _, first, manager) = fixture();
+    manager
+        .bind(&first, Channel::Regular, Variant::Standard, 7)
+        .unwrap();
+    manager
+        .update(|s| {
+            s.bindings[0].managed_release = Some(ManagedRelease {
+                pack_id: "test".into(),
+                sequence: 1,
+                manifest_hash: "old".into(),
+            });
+            Ok(())
+        })
+        .unwrap();
+    let target = manager
+        .install_target(
+            Channel::Regular,
+            Variant::Standard,
+            "1.21.1",
+            ("net.neoforged", "21.1.216"),
+        )
+        .unwrap();
+    let prepared = instance(&target.root, "Bumble-8-standard-test");
+    fs::write(prepared.join("marker"), b"next").unwrap();
+    let mut binding = target.previous.clone().unwrap();
+    binding.instance_path = prepared;
+    binding.release_id = 8;
+    binding.managed_release.as_mut().unwrap().sequence = 2;
+    manager.publish_patch(&target, binding).unwrap();
+    assert!(first.join("marker").is_file());
+    let current = manager.load().unwrap();
+    assert_eq!(current.bindings[0].instance_path, first);
+    assert_eq!(current.bindings[0].release_id, 8);
+    manager
+        .rollback_pack(Channel::Regular, Variant::Standard)
+        .unwrap();
+    let prior = manager.load().unwrap();
+    assert_eq!(prior.bindings[0].release_id, 7);
+    assert!(!prior.bindings[0].instance_path.join("marker").exists());
+}

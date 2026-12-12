@@ -65,6 +65,7 @@ struct Settings {
     overrides: Overrides,
     bindings: Vec<Binding>,
     rollback: Vec<Binding>,
+    pending_backup: Option<Binding>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
@@ -164,7 +165,20 @@ impl Manager {
         read_limited(&self.settings_path)
             .map_err(|_| Error::Storage)?
             .map_or(Ok(Settings::default()), |data| {
-                serde_json::from_str(&data).map_err(|_| Error::Storage)
+                let mut settings: Settings =
+                    serde_json::from_str(&data).map_err(|_| Error::Storage)?;
+                // Until the final atomic settings write the previous tree is authoritative.
+                if let Some(old) = settings.pending_backup.take() {
+                    if old.instance_path.try_exists().map_err(|_| Error::Storage)? {
+                        let row = settings
+                            .bindings
+                            .iter_mut()
+                            .find(|b| same_slot(b, &old))
+                            .ok_or(Error::ContextChanged)?;
+                        *row = old;
+                    }
+                }
+                Ok(settings)
             })
     }
 
@@ -421,6 +435,68 @@ impl Manager {
             previous,
             source_game_dir,
             source_matches_components,
+        })
+    }
+
+    pub fn require_idle(&self, expected: &InstallTarget) -> Result<(), Error> {
+        let settings = self.load()?;
+        let profile = Self::installation(&settings)?;
+        let binding = expected.previous.as_ref().ok_or(Error::ContextChanged)?;
+        let instance = Self::instance(&settings, &profile, &binding.instance_path)?;
+        let observed = processes::inspect();
+        if observed.prism || self.game_state(&instance, &observed) != GameState::NotObserved {
+            return Err(Error::AlreadyRunning);
+        }
+        Ok(())
+    }
+
+    pub fn publish_patch(
+        &self,
+        expected: &InstallTarget,
+        mut binding: Binding,
+    ) -> Result<(), Error> {
+        self.update(|settings| {
+            let current = Self::target(settings, binding.channel, binding.variant, "", ("", ""))?;
+            if current.previous != expected.previous
+                || current.root != expected.root
+                || current.data_dir != expected.data_dir
+            {
+                return Err(Error::ContextChanged);
+            }
+            let mut previous = current.previous.ok_or(Error::ContextChanged)?;
+            let original = previous.instance_path.clone();
+            let prepared = binding.instance_path.clone();
+            if prepared.parent() != Some(&current.root)
+                || original.parent() != Some(&current.root)
+                || prepared == original
+                || previous.managed_release.is_none()
+                || binding.managed_release.is_none()
+                || !Self::instance(settings, &Self::installation(settings)?, &prepared)?.launchable
+            {
+                return Err(Error::ContextChanged);
+            }
+            let backup = prepared.with_extension("backup");
+            if backup.symlink_metadata().is_ok() {
+                return Err(Error::ContextChanged);
+            }
+            self.require_idle(expected)?;
+            previous.instance_path = backup.clone();
+            settings.pending_backup = Some(previous.clone());
+            self.save(settings)?;
+            fs::rename(&original, &backup).map_err(|_| Error::Storage)?;
+            if fs::rename(&prepared, &original).is_err() {
+                if !original.exists() {
+                    let _ = fs::rename(&backup, &original);
+                }
+                return Err(Error::Storage);
+            }
+            binding.instance_path = original;
+            settings.pending_backup = None;
+            settings.rollback.retain(|b| !same_slot(b, &binding));
+            settings.rollback.push(previous);
+            settings.bindings.retain(|b| !same_slot(b, &binding));
+            settings.bindings.push(binding);
+            Ok(())
         })
     }
 

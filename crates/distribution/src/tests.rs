@@ -6,7 +6,7 @@ use tokio::{
     net::TcpListener,
 };
 
-fn file(path: &str, bytes: &[u8], policy: Policy) -> FileEntry {
+pub(super) fn file(path: &str, bytes: &[u8], policy: Policy) -> FileEntry {
     let sha256 = hex::encode(Sha256::digest(bytes));
     FileEntry {
         path: path.into(),
@@ -17,7 +17,7 @@ fn file(path: &str, bytes: &[u8], policy: Policy) -> FileEntry {
     }
 }
 
-fn verified(files: Vec<FileEntry>, id: u64) -> Verified {
+pub(super) fn verified(files: Vec<FileEntry>, id: u64) -> Verified {
     Verified {
         digest: format!("{id:064x}"),
         manifest: Manifest {
@@ -100,7 +100,7 @@ fn rejects_unsafe_paths_duplicate_files_and_conflicting_directories() {
     );
 }
 
-fn target(root: &Path) -> InstallTarget {
+pub(super) fn target(root: &Path) -> InstallTarget {
     InstallTarget {
         data_dir: root.parent().unwrap().into(),
         root: root.into(),

@@ -137,7 +137,7 @@ async fn prepare(
         .releases()
         .await
         .map_err(|_| failure(Error::Network))?;
-    let release = match channel {
+    let mut release = match channel {
         Channel::Regular => releases.regular,
         Channel::Eternal => releases.eternal,
     }
@@ -163,9 +163,15 @@ async fn prepare(
                 (&manifest.loader.uid, &manifest.loader.version),
             )
             .map_err(failure)?;
-        let plan = distributor
+        let mut plan = distributor
             .plan(target, verified, &op.cancelled)
             .map_err(failure)?;
+        tauri::async_runtime::block_on(distributor.prepare_patch(
+            &mut plan,
+            &mut release,
+            &op.cancelled,
+        ))
+        .map_err(failure)?;
         let summary = plan.summary().clone();
         op.jobs
             .lock()
@@ -217,6 +223,13 @@ async fn install(app: AppHandle, id: u64, progress: Events<Progress>) -> Result<
         if current != plan.target {
             return Err(failure(Error::ContextChanged));
         }
+        if plan.summary().in_place {
+            state
+                .lock()
+                .map_err(|_| failure(Error::Storage))?
+                .require_idle(&plan.target)
+                .map_err(failure)?;
+        }
         let name: String = title
             .chars()
             .filter(|c| !c.is_control())
@@ -259,9 +272,16 @@ async fn install(app: AppHandle, id: u64, progress: Events<Progress>) -> Result<
             }),
         };
         let manager = state.lock().map_err(|_| failure(Error::Storage))?;
-        manager
-            .register_managed(&path, &plan.target, binding)
-            .map_err(|_| "registration_failed".to_owned())?;
+        if plan.summary().in_place {
+            plan.check_source(&operation.cancelled).map_err(failure)?;
+            manager
+                .publish_patch(&plan.target, binding)
+                .map_err(failure)?;
+        } else {
+            manager
+                .register_managed(&path, &plan.target, binding)
+                .map_err(|_| "registration_failed".to_owned())?;
+        }
         drop(manager);
         publish(&app, Kind::Install, "Сборка готова к запуску", &name);
         Ok(())
