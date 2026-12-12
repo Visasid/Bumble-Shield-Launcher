@@ -22,6 +22,12 @@
       "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' blob: https://bumbles.mooo.com https://mc-heads.net; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'"
     }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDg2Mjg5MkVCRDc4QkVFRjAKUldUdzdvdlg2NUlvaGdFUkdHMFBBQ3k0SHRjdmNXOTZ3c3FrMXVJN3Nza3pQSklxT2gxVEhYTmQK",
+      "requireSignedVersion": true
+    }
+  },
   "bundle": {
     "active": true,
     "targets": "all",

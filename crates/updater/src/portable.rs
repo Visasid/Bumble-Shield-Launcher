@@ -136,3 +136,37 @@ mod tests {
         assert_eq!(replace(dir.path(), b"new", |_| true), Err("disk"));
     }
 }
+
+#[cfg(test)]
+#[test]
+fn running_copy_survives_failed_upgrade() {
+    const CHILD: &str = "BUMBLE_TEMP_UPDATER_TEST";
+    if let Some(dir) = env::var_os(CHILD) {
+        let path = env::current_exe().unwrap();
+        assert_eq!(
+            path,
+            Path::new(&dir)
+                .join("test-launcher.exe")
+                .canonicalize()
+                .unwrap()
+        );
+        let original = fs::read(&path).unwrap();
+        assert_eq!(
+            replace(&path, b"invalid executable", |_| Command::new(&path)
+                .spawn()
+                .is_ok()),
+            Err("rollback")
+        );
+        assert_eq!(fs::read(&path).unwrap(), original);
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("test-launcher.exe");
+    fs::copy(env::current_exe().unwrap(), &path).unwrap();
+    assert!(Command::new(path)
+        .args(["--exact", "portable::running_copy_survives_failed_upgrade"])
+        .env(CHILD, dir.path())
+        .status()
+        .unwrap()
+        .success());
+}
