@@ -1,0 +1,37 @@
+{
+  "version": "0.7.2",
+  "notes": "На главной появились место, очки и часы за вечный сезон. Баннер виден игрокам с результатами на вечном сервере. Каждая рамка использует два цвета своего сезона, а кнопка «К рейтингу» открывает соответствующую таблицу.\n\nДля Windows x64 выберите bumble-shield-launcher.exe или установщик bumble-shield-launcher-setup.exe. Для macOS доступны DMG для Apple Silicon (arm64) и Intel (x64), для Linux x64 — AppImage и DEB.\n\nПакеты обновления и latest.json подписаны ключом лаунчера. Подписи Windows Authenticode и нотариального заверения Apple нет.",
+  "pub_date": "2026-12-12T20:28:18.132Z",
+  "platforms": {
+    "windows-x86_64-portable": {
+      "url": "https://github.com/Visasid/Bumble-Shield-Launcher/releases/download/v0.7.2/bumble-shield-launcher.exe",
+      "size": 20753920,
+      "sha256": "c33ddc7a8906f0b4d8f69e86aa1eb2313a588127dabdb0f14d4187c8e68a5df7",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUdzdvdlg2NUlvaGtVeWxINjduVzNJNlAzYTh0MWRvVlFFc1B1bklxN1FFUGU4d2VkMUJUMGNtcmVHMWs0MElGRDJoOTRKNVVPemYzd3kyZ3A3VDVYaGkzcGFNNmtYVHdjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTA3Mjk4CWZpbGU6YnVtYmxlLXNoaWVsZC1sYXVuY2hlci5leGUJdmVyc2lvbjowLjcuMgpLZ2VPN2ZoU1pyUFNUWnRhL3ZhcElzRy9VZmxXM1lNelZoTERETzFYS250OE5mUWJSYlBmVVhLZjNieFNDc2l3KzlNRmNhKy9vTkRVUXhhZlhxVUdDZz09Cg=="
+    },
+    "windows-x86_64-nsis": {
+      "url": "https://github.com/Visasid/Bumble-Shield-Launcher/releases/download/v0.7.2/bumble-shield-launcher-setup.exe",
+      "size": 5282602,
+      "sha256": "89fdf2ddcde238b79ef6404fe003fc96bbfce5a65e9fe9e84c09364c9627758b",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUdzdvdlg2NUlvaGsxTmkwVVpVazYvQzNXUWFINm5OYjRkcEtyUUZ1bkRiK2FNWGVtcGhuTUNDOXRsald0US9kOCtGL2d0czNwZlJCZGowYkxSeStTUTA0dGg4Z0UyaFFRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTA3Mjk4CWZpbGU6YnVtYmxlLXNoaWVsZC1sYXVuY2hlci1zZXR1cC5leGUJdmVyc2lvbjowLjcuMgp5cHU5d0Y3YzkwbkNRMC9JWUhMREJzVTRVY2RROVlVNnlBMStwMXhkRmlpV3ZkaUZ4cGQ2WW1hbFluMmxvMm0vMGQ3bDV5VkRmTE9wM2VuS2tTS1dBZz09Cg=="
+    },
+    "linux-x86_64-appimage": {
+      "url": "https://github.com/Visasid/Bumble-Shield-Launcher/releases/download/v0.7.2/bumble-shield-launcher.AppImage",
+      "size": 88529400,
+      "sha256": "d758fbae1bde033886f58faea6723755a3e112a380c110e7312d517b3e1aa4bd",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUdzdvdlg2NUlvaHErU0dsUzlJeHhPa0c0ai9ZQTZZdnVrclRIeEtPeG9od20rSE12K0tiby8zazdKY2N2aDZ4dmhHTDRvNmQwek15RlJsRklNME92VlgwemZBUFV4SEF3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTA3Mjk5CWZpbGU6YnVtYmxlLXNoaWVsZC1sYXVuY2hlci5BcHBJbWFnZQl2ZXJzaW9uOjAuNy4yClJkamh2VjEyUnREYXBEcGFuTVFhZmw3R1VvNmVkUE1LczVDZVdIWlVvRjNpQVVSY3MxNHRZdEJFUjNZK1FHM0J5T3JjbDBhVGkvdG5OdjVNZ3NWUURnPT0K"
+    },
+    "darwin-aarch64": {
+      "url": "https://github.com/Visasid/Bumble-Shield-Launcher/releases/download/v0.7.2/bumble-shield-launcher-arm64.app.tar.gz",
+      "size": 7932065,
+      "sha256": "b55847afa2f588f4aa93691d36556f30a2eaa949825168f4d077f8ddf53d1747",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUdzdvdlg2NUlvaG5mQndCRTE5M0gxZktoZEpJTDlKY2pIMFNSWGp6MUh1VDl1VWl1K3hhbE0yaUNzUDQ5cWdXeGRDS1ZUWE9jZXJSZ2pUNndQMDR0aFBvUU85aU8xeFF3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTA3MzAwCWZpbGU6YnVtYmxlLXNoaWVsZC1sYXVuY2hlci1hcm02NC5hcHAudGFyLmd6CXZlcnNpb246MC43LjIKU1UvcVBENHVxcUhUR2FJT3AzSHU5WU82SFZWdjFyWjJsaVJHWWVWVjBtQUI3Zkw2NVg0WVRiUjN0YThWQ05yaHZRRGVldHpHVDE3UFNZYlJEQ2taQlE9PQo="
+    },
+    "darwin-x86_64": {
+      "url": "https://github.com/Visasid/Bumble-Shield-Launcher/releases/download/v0.7.2/bumble-shield-launcher-x64.app.tar.gz",
+      "size": 8161911,
+      "sha256": "ec97c70fbab9537b3bfec29bcafbeb914b19d8a8f6026092dd565a130033ab09",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUdzdvdlg2NUlvaHBxN3d5QUJyNGxaQ25oVFNlTk5VSCtpUXQ5TVBkSjZGR2Vpdkp3SkQvcjVLdldnZEN0OVVGZXNIaFJNMmIyd090SFE2Y3E3ZVlzdjNibDM0NXBxNXdJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTA3MzAwCWZpbGU6YnVtYmxlLXNoaWVsZC1sYXVuY2hlci14NjQuYXBwLnRhci5negl2ZXJzaW9uOjAuNy4yCmpxNzZkZmwzZFFiYzVxL0tsWXNRdFA2QnpsMWtUcjRKK1cveEJsc1FGVDVzK2N1ZUVPdGw4cm1sL3hZb2p6STlrb0hnZ2NOREpuRjJvTnJsTmZoVUJBPT0K"
+    }
+  }
+}
