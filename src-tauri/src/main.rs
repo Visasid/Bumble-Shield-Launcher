@@ -7,12 +7,37 @@ use tauri::{Manager, State};
 mod account;
 mod packs;
 mod prism;
+mod settings;
 
 #[tauri::command]
-async fn read_hero_background(
-    portal: State<'_, PortalClient>,
-) -> Result<Option<String>, CatalogError> {
-    portal.hero_background().await
+async fn read_hero_background(app: tauri::AppHandle) -> Result<tauri::ipc::Response, ()> {
+    let dir = app
+        .path()
+        .app_cache_dir()
+        .map_err(|_| ())?
+        .join("backgrounds");
+    let portal = app.state::<PortalClient>().inner().clone();
+    let (send, receive) = tokio::sync::oneshot::channel();
+    tauri::async_runtime::spawn(async move {
+        let local = dir.clone();
+        let cache =
+            tauri::async_runtime::spawn_blocking(move || bumble_portal::background::cached(&local))
+                .await
+                .ok()
+                .flatten();
+        let mut sender = Some(send);
+        if let Some(bytes) = cache {
+            let _ = sender.take().unwrap().send(bytes);
+        }
+        portal
+            .sync_backgrounds(&dir, move |bytes| {
+                if let Some(send) = sender {
+                    let _ = send.send(bytes);
+                }
+            })
+            .await;
+    });
+    receive.await.map(tauri::ipc::Response::new).map_err(|_| ())
 }
 
 #[tauri::command]
@@ -50,9 +75,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let distribution = bumble_distribution::Distributor::new(objects)
                 .map_err(|_| std::io::Error::other("Could not initialize the download client"))?;
             app.manage(packs::Service::new(distribution));
+            settings::setup(app.handle(), config.join("desktop.json"));
             Ok(())
         })
+        .on_window_event(settings::window_event)
         .invoke_handler(tauri::generate_handler![
+            settings::desktop_settings,
+            settings::save_settings,
             read_catalog,
             read_hero_background,
             read_standings,

@@ -162,6 +162,7 @@ svg { flex-shrink: 0; }
   box-shadow: 0 4px var(--edge);
   background: #2b1d35 url("./assets/valley.webp") 58% 48% / cover no-repeat;
 }
+.hero:has(.site-hero-background) { background-image: none; }
 .hero::before {
   content: "";
   position: absolute;
@@ -540,4 +541,27 @@ svg { flex-shrink: 0; }
   .site-hero-background { object-position: 63% center; }
   .my-season:not(.my-season-guest), .my-season-guest { grid-template-columns: minmax(0, 1fr); }
   .my-season-guest > .button { justify-self: start; }
+}
+
+.preferences { display: grid; gap: 16px; }
+.preferences h1 { margin-bottom: 8px; font-size: 26px; }
+.preferences label {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 16px;
+  padding: 22px; background: var(--surface); box-shadow: var(--panel-shadow); font-size: 16px;
+}
+.preferences svg { color: var(--highlight); }
+.preferences small, .preferences p { display: block; color: var(--muted); font-size: 13px; }
+.preferences small { margin-top: 6px; }
+.preferences select, .preferences input {
+  appearance: auto; font: 14px var(--pixel); padding: 10px; cursor: pointer;
+  background: var(--inset); color: inherit; border: 2px solid var(--line);
+}
+.preferences input { appearance: none; width: 52px; height: 28px; margin: 0; padding: 3px; }
+.preferences input::before { content: ""; display: block; width: 18px; height: 18px; background: var(--muted); }
+.preferences input:checked { background: var(--accent); border-color: #ff9d8e; }
+.preferences input:checked::before { margin-left: auto; background: white; }
+.preferences :disabled { opacity: .55; cursor: default; }
+@media (max-width: 860px) {
+  .preferences label:has(select) { grid-template-columns: auto 1fr; }
+  .preferences select { grid-column: 2; justify-self: start; }
 }

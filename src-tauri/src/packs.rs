@@ -52,6 +52,9 @@ impl Drop for Operation {
 }
 
 impl Service {
+    pub fn busy(&self) -> bool {
+        self.jobs.lock().map_or(true, |jobs| jobs.active.is_some())
+    }
     pub fn new(distribution: Distributor) -> Self {
         Self {
             distribution,

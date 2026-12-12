@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight, ArrowUpRight, BarChart3, Box, CalendarDays, Check, CircleAlert,
-  Gamepad2, Globe, Hexagon, House, RefreshCw, UserRound, WifiOff,
+  Gamepad2, Globe, Hexagon, House, RefreshCw, Settings, UserRound, WifiOff,
 } from "lucide-react";
 import { AccountPage, useAccount } from "./components/AccountPage";
 import { MySeason, MySeasonSignIn } from "./components/MySeason";
@@ -9,8 +9,9 @@ import { ExternalLink } from "./components/ExternalLink";
 import { PackCatalog, ReleaseOverview, SeasonIcon, formatDate } from "./components/PackCatalog";
 import { usePackOperation } from "./components/PackOperation";
 import { PrismPage } from "./components/PrismPage";
+import { SettingsPage } from "./components/SettingsPage";
 import { StatisticsPage } from "./components/StatisticsPage";
-import { readCatalog, readHeroBackground, site, type Catalog, type Channel, type SeasonTheme } from "./portal";
+import { readCatalog, site, type Catalog, type Channel, type SeasonTheme } from "./portal";
 import { boundInstances, usePrism } from "./prism";
 
 import serverIcon from "./assets/server-icon.png";
@@ -22,6 +23,7 @@ const navigation = [
   { page: "seasons", label: "Сезоны", Icon: CalendarDays },
   { page: "account", label: "Аккаунт", Icon: UserRound },
   { page: "prism", label: "Prism Launcher", Icon: Gamepad2 },
+  { page: "settings", label: "Настройки", Icon: Settings },
 ] as const;
 type Page = (typeof navigation)[number]["page"];
 
@@ -49,14 +51,12 @@ function Brand() {
   );
 }
 
-export function App() {
+export function App({ background }: { background?: string }) {
   const [page, setPage] = useState<Page>("overview");
   const prism = usePrism(true);
   const account = useAccount();
   const [profileNick, setProfileNick] = useState<string>();
   const [rankingSeason, setRankingSeason] = useState<string>();
-  const [background, setBackground] = useState<string>();
-  const [loadedBackground, setLoadedBackground] = useState<string>();
   const packs = usePackOperation(() => void prism.refresh());
   const [state, setState] = useState<CatalogState>({ kind: "loading" });
   const [reload, setReload] = useState(0);
@@ -92,15 +92,6 @@ export function App() {
     void readCatalog().then(
       (catalog) => { if (active) setState({ kind: "ready", catalog }); },
       (error: unknown) => { if (active) setState({ kind: "error", message: describeError(error) }); },
-    );
-    return () => { active = false; };
-  }, [reload]);
-
-  useEffect(() => {
-    let active = true;
-    void readHeroBackground().then(
-      (url) => { if (active) setBackground(url ?? undefined); },
-      () => { if (active) setBackground(undefined); },
     );
     return () => { active = false; };
   }, [reload]);
@@ -150,7 +141,7 @@ export function App() {
       <main className="content" ref={contentRef}>
         <header className="topbar">
           <span>{navigation.find((item) => item.page === page)?.label}</span>
-          {page !== "prism" && page !== "statistics" && page !== "account" && <div className="topbar-actions">
+          {page !== "settings" && page !== "prism" && page !== "statistics" && page !== "account" && <div className="topbar-actions">
             {state.kind === "ready" && <span className="online"><Check size={14} /> Каталог загружен</span>}
             <button type="button" className="button refresh" disabled={state.kind === "loading"} onClick={refresh}>
               <RefreshCw size={15} className={state.kind === "loading" ? "spinning" : ""} />
@@ -167,8 +158,7 @@ export function App() {
           <>
             <section className="hero" aria-labelledby="hero-title">
               {background && <img className="site-hero-background" src={background} alt="" aria-hidden="true"
-                hidden={loadedBackground !== background} onLoad={() => setLoadedBackground(background)}
-                onError={() => { setLoadedBackground(undefined); setBackground(undefined); }} />}
+                />}
               <div className="hero-copy">
                 <p className="hero-platform">Minecraft Java Edition</p>
                 <h1 id="hero-title" tabIndex={-1}>Bumble <em>Shield</em></h1>
@@ -211,6 +201,8 @@ export function App() {
           <StatisticsPage seasons={catalog?.seasons} initialNick={profileNick} initialSeason={rankingSeason} ownNick={account.profile?.nick} />
         ) : page === "account" ? (
           <AccountPage account={account} onProfile={openStatistics} />
+        ) : page === "settings" ? (
+          <SettingsPage />
         ) : page === "prism" ? (
           <PrismPage prism={prism} catalog={catalog} onOpenError={showOpenError} onRollback={packs.rollback} packBusy={packs.busy} />
         ) : (

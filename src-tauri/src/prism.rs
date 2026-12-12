@@ -45,7 +45,10 @@ pub async fn prism_action(app: AppHandle, action: Action) -> Result<Snapshot, Er
             }
             Action::ResetLocations => manager.reset_locations()?,
             Action::OpenPrism => manager.open_prism()?,
-            Action::Launch { instance_path } => manager.launch(&instance_path)?,
+            Action::Launch { instance_path } => {
+                manager.launch(&instance_path)?;
+                crate::settings::launched(&app);
+            }
             Action::OpenFolder { instance_path } => manager.open_folder(&instance_path)?,
             Action::Bind {
                 instance_path,
