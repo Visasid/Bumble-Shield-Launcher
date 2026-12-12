@@ -1,0 +1,37 @@
+{
+  "version": "0.7.1",
+  "notes": "Частичные обновления сборок в текущей папке Prism с резервной копией и откатом. Скачиваются только недостающие файлы. Миры, настройки и личные моды сохраняются.\n\nПеред обновлением сборки закройте Minecraft и Prism Launcher. Понадобится место для полной локальной копии. При несовместимости версий или отсутствии прежнего манифеста доступна установка рядом.\n\nWindows x64 — bumble-shield-launcher.exe для запуска без установки или bumble-shield-launcher-setup.exe для установки. macOS — DMG для Apple Silicon (arm64) или Intel (x64). Linux x64 — AppImage или DEB.\n\nПакеты обновления и latest.json подписаны ключом лаунчера. Подписи Windows Authenticode и нотариального заверения Apple нет. Системы могут показывать предупреждения.",
+  "pub_date": "2026-12-12T13:58:07.404Z",
+  "platforms": {
+    "windows-x86_64-portable": {
+      "url": "https://github.com/Visasid/Bumble-Shield-Launcher/releases/download/v0.7.1/bumble-shield-launcher.exe",
+      "size": 20753920,
+      "sha256": "03b4be65f9aa563793ec23ef2204b02610d5508c794350612373dc60323eefca",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUdzdvdlg2NUlvaHZyNWdLU1R2ZEdFRjQ4ZFR5ZUJDK0hlZHR5WnNCT0VNQ2JEVUlpWlZiVUhnc1lCKzRxdHdZanZHd25Ib2Fja0lVK3p6OWJqeDFyTkJJOUt3SnRmNFFVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDgzODg3CWZpbGU6YnVtYmxlLXNoaWVsZC1sYXVuY2hlci5leGUJdmVyc2lvbjowLjcuMQpPZXErZ1hNZmF3NHVRRktWUXNnb0hiVHBXN2g5ZXoxUVRSMnRocS9DamRrSHBxSFh6RTMyWTdtYkVaWFVNNEQzQXhQeElwY2o1a2lwN2FzaWZPNWxBUT09Cg=="
+    },
+    "windows-x86_64-nsis": {
+      "url": "https://github.com/Visasid/Bumble-Shield-Launcher/releases/download/v0.7.1/bumble-shield-launcher-setup.exe",
+      "size": 5278438,
+      "sha256": "720620893ed19ec454773fe8903e334baf5c596132d2f93bc17460373afc4b21",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUdzdvdlg2NUlvaG13TnRwaElXcEdMd0FLV0g3RmNDWEtYTXpqTW9SdDZJbzQ4SFRPSGdxN0pDbUxIdytjZlRYT2NSMjJtREd3SlRSODdyWEU4b0svaEcyUUJoQzFhNWdVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDgzODg4CWZpbGU6YnVtYmxlLXNoaWVsZC1sYXVuY2hlci1zZXR1cC5leGUJdmVyc2lvbjowLjcuMQpLYVJ6RzY0VEpRcEZyY3lJaDNmdjRNWGNBaFNCbDhRSGVZbGlKcTNpYlJUazdnTkNST1E3cVg3YS80ako3eVdZeVNXTUVHeVVacFY5ZHE4dEdsQW5BZz09Cg=="
+    },
+    "linux-x86_64-appimage": {
+      "url": "https://github.com/Visasid/Bumble-Shield-Launcher/releases/download/v0.7.1/bumble-shield-launcher.AppImage",
+      "size": 88517112,
+      "sha256": "bc328d3814169ae56e573544ec34c3b4ddbbfc80ab160f407460de5ccbfb6e7a",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUdzdvdlg2NUlvaG5hNWpzcDBpNkRBZm5MNmI5VVJlOGg2M1BodkdFTjlhSXc4aEFVUEJrMzYwV0NrVC9naDhYbWprVCszNUg5cFp0S0Z0blliVFZCU1o4eE0zT2l3ckFjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDgzODg4CWZpbGU6YnVtYmxlLXNoaWVsZC1sYXVuY2hlci5BcHBJbWFnZQl2ZXJzaW9uOjAuNy4xCm1tRU81UkNDWFpIa2lPOG5ieFAzSXRoVzNPVkdzL0xDYXpwbTVDeGZIVTBLdmNGQkhUUkFhSUFEWW5hK1d1eERFSkZEakltV2ZvQ3RlVWdteVMvQkJBPT0K"
+    },
+    "darwin-aarch64": {
+      "url": "https://github.com/Visasid/Bumble-Shield-Launcher/releases/download/v0.7.1/bumble-shield-launcher-arm64.app.tar.gz",
+      "size": 7931718,
+      "sha256": "cd62e68bd377d8f432660edc8d3a5f7ee478e8dce9c1481471ac0cd343c85a82",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUdzdvdlg2NUlvaGtyTlBxNDNPWlVUTmtybDF1empoQnN6Rzh5cEUyTEQ1V3p5cEN3aTNZb1A4a0hGc0dTQUpCQ1RDekh5a29CQjJQUnUzdVFsUTRCOUNCbHRXMHRxNmdJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDgzODg5CWZpbGU6YnVtYmxlLXNoaWVsZC1sYXVuY2hlci1hcm02NC5hcHAudGFyLmd6CXZlcnNpb246MC43LjEKb3JzWDFBWjRqVXQ4U3hlVVREK1p2UzdFNTIvQWxxVmVZZ3JDbHFuL2xCSHFXeDlvcXlmb2s0NFRGN0RSVXNXOUpERHJtRHVJZWQ3Sk5vaGFhZ3dJRFE9PQo="
+    },
+    "darwin-x86_64": {
+      "url": "https://github.com/Visasid/Bumble-Shield-Launcher/releases/download/v0.7.1/bumble-shield-launcher-x64.app.tar.gz",
+      "size": 8161809,
+      "sha256": "d78b95edfba34ae1c9d50112930b91ed983ba2e16811603792a6a5bdc93255f1",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUdzdvdlg2NUlvaHA2VEF0MjhtTENjWmd3akFzbFhTQmQvK25KdnNWSzVKTXJCRWlzaDRqdGRZZGVOdDBvT2E0eWkvZGk2UzUrRzJra3dOSEpBT2w5UjUycm1iNEpWTFFNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDgzODg5CWZpbGU6YnVtYmxlLXNoaWVsZC1sYXVuY2hlci14NjQuYXBwLnRhci5negl2ZXJzaW9uOjAuNy4xCk10NWlwSkJwOHpoL1BudnVMdG0rTVZIcDAreWpQSUVSMFVCbDZwS09GTTY4azZEbHZSRkJOZmZPTjNTQTZuam1uSnkyeDZwNWJGakRheDFySjRvZUFnPT0K"
+    }
+  }
+}

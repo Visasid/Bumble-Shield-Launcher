@@ -1,0 +1,80 @@
+name: Verify and upload signed draft
+on:
+  push:
+    branches: [main]
+    paths: ['releases/**', '.github/workflows/release.yml']
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency: signed-draft
+
+jobs:
+  upload:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Check draft and download the matching build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(node -p 'require("./package.json").version')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag=v$version
+          mapfile -t source < "releases/$tag/source"
+          sha=${source[0]}
+          run=${source[1]}
+          draft=${source[2]}
+          [[ "$sha" =~ ^[a-f0-9]{40}$ && "$run" =~ ^[0-9]+$ && "$draft" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" | jq -e --arg sha "$sha" '
+            .head_sha==$sha and .head_branch=="main" and .path==".github/workflows/build.yml" and .conclusion=="success" and .event=="push"'
+          gh api "repos/$GITHUB_REPOSITORY/releases/$draft" | jq -e --arg sha "$sha" --arg tag "$tag" '
+            .draft and .tag_name==$tag and .target_commitish==$sha'
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          echo "DRAFT=$draft" >> "$GITHUB_ENV"
+          gh run download "$run" --dir artifacts
+      - name: Reproduce packages and verify hashes and signatures
+        run: |
+          set -euo pipefail
+          mkdir out
+          name=out/bumble-shield-launcher
+          cp artifacts/bumble-shield-windows-x64-exe/*.exe "$name.exe"
+          cp artifacts/*windows-msvc/*.exe "$name-setup.exe"
+          cp artifacts/*linux-gnu/appimage/*.AppImage "$name.AppImage"
+          cp artifacts/*linux-gnu/deb/*.deb "$name.deb"
+          cp artifacts/*x86_64-apple-darwin/*.dmg "$name-x64.dmg"
+          cp artifacts/*aarch64-apple-darwin/*.dmg "$name-arm64.dmg"
+          scripts/package-macos.sh out
+          cp releases/"$TAG"/{*.sig,latest.json,SHA256SUMS} out/
+          (cd out && sha256sum --strict -c SHA256SUMS)
+          node scripts/sign-updates.mjs out --verify
+      - name: Upload missing assets to draft only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          endpoint="repos/$GITHUB_REPOSITORY/releases/$DRAFT"
+          gh api "$endpoint" > draft.json
+          jq -e '.draft' draft.json
+          files=()
+          for path in out/*; do
+            file=${path##*/}
+            digest=sha256:$(sha256sum "$path" | cut -d' ' -f1)
+            if jq -e --arg file "$file" '.assets[] | select(.name==$file)' draft.json >/dev/null; then
+              jq -e --arg file "$file" --arg digest "$digest" '.assets[] | select(.name==$file) | .digest==$digest' draft.json
+            else
+              files+=("$path")
+            fi
+          done
+          if (( ${#files[@]} )); then gh release upload "$TAG" "${files[@]}"; fi
+          gh api "$endpoint" > draft.json
+          jq -e '.draft and (.assets|length==16)' draft.json
+          jq -r '.assets[] | (.digest | ltrimstr("sha256:")) + "  " + .name' draft.json | sort > remote
+          (cd out && sha256sum * | sort) | diff - remote

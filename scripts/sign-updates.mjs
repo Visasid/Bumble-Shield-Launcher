@@ -7,7 +7,8 @@ import assert from "node:assert/strict";
 
 const [directory, notes] = process.argv.slice(2);
 assert(directory && notes, "node scripts/sign-updates.mjs DIRECTORY NOTES.md");
-assert(process.env.TAURI_SIGNING_PRIVATE_KEY_PATH && process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD,
+const checking = notes === "--verify";
+if (!checking) assert(process.env.TAURI_SIGNING_PRIVATE_KEY_PATH && process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD,
   "Missing Tauri signing key path or password");
 const read = path => readFileSync(path, "utf8").trim();
 const { version } = JSON.parse(read("package.json"));
@@ -25,9 +26,11 @@ const key = createPublicKey({
 });
 
 function sign(path, bytes) {
+  if (!checking) {
   assert(!existsSync(path + ".sig"), "Signature already exists");
   execFileSync(process.execPath, ["node_modules/@tauri-apps/cli/tauri.js",
     "signer", "sign", "--app-version", version, resolve(path)], { stdio: "ignore" });
+  }
   const signature = read(path + ".sig");
   const [, encoded, comment, global] = decode(signature).toString().split(/\r?\n/);
   const packet = decode(encoded);
@@ -42,7 +45,7 @@ function sign(path, bytes) {
   return signature;
 }
 
-const manifest = { version, notes: read(notes), pub_date: new Date().toISOString(), platforms: {} };
+const manifest = { version, notes: checking ? "" : read(notes), pub_date: new Date().toISOString(), platforms: {} };
 const base = "https://github.com/Visasid/Bumble-Shield-Launcher/releases/download/v" + version + "/";
 for (const name of Object.values(targets)) {
   const stat = lstatSync(join(directory, name));
@@ -58,6 +61,15 @@ for (const [target, name] of Object.entries(targets)) {
   };
 }
 const path = join(directory, "latest.json");
+if (checking) {
+  const bytes = readFileSync(path);
+  const published = JSON.parse(bytes);
+  assert.equal(published.version, version);
+  assert.deepEqual(published.platforms, manifest.platforms);
+  sign(path, bytes);
+  console.log("Verified release", version);
+  process.exit(0);
+}
 const bytes = Buffer.from(JSON.stringify(manifest, null, 2) + "\n");
 assert(bytes.length <= 131072);
 writeFileSync(path, bytes, { flag: "wx" });
