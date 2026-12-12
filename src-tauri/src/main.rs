@@ -10,6 +10,7 @@ mod notifications;
 mod packs;
 mod prism;
 mod settings;
+mod updates;
 
 #[tauri::command]
 async fn read_hero_background(app: tauri::AppHandle) -> Result<tauri::ipc::Response, ()> {
@@ -89,6 +90,12 @@ async fn read_player(
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     tauri::Builder::default()
+        .manage(updates::Pending::default())
+        .plugin(
+            tauri_plugin_updater::Builder::new()
+                .pubkey(bumble_updater::KEY.trim())
+                .build(),
+        )
         .manage(diagnostics::Diagnostics::default())
         .manage(PortalClient::new()?)
         .plugin(tauri_plugin_opener::init())
@@ -109,6 +116,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         })
         .on_window_event(settings::window_event)
         .invoke_handler(tauri::generate_handler![
+            updates::check_launcher_update,
+            updates::install_launcher_update,
+            updates::launcher_ready,
             diagnostics::diagnose,
             diagnostics::clear_cache,
             diagnostics::preview_report,

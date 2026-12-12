@@ -1,3 +1,4 @@
+import { useLauncherUpdate, LauncherUpdate } from "./components/LauncherUpdate";
 import { useEffect, useRef, useState } from "react";
 import {
   Activity, ArrowRight, ArrowUpRight, BarChart3, Box, CalendarDays, Check, CircleAlert,
@@ -49,6 +50,7 @@ export function App({ background }: { background?: string }) {
   const [rankingSeason, setRankingSeason] = useState<string>();
   const { catalog, offline, checking, message, savedAt, reload } = useCatalog();
   const packs = usePackOperation(() => void prism.refresh(), offline);
+  const update = useLauncherUpdate();
   const wasOffline = useRef(false);
   useEffect(() => {
     if (wasOffline.current && !offline && catalog) void account.run("status");
@@ -138,6 +140,11 @@ export function App({ background }: { background?: string }) {
           </div>
         </header>
 
+        {update.offer && !update.later && page !== "settings" && <div className="notice update-banner">
+          Доступен Bumble Shield Launcher {update.offer.version}
+          <button className="button quiet" onClick={() => navigate("settings")}>Подробнее</button>
+          <button className="text-button" onClick={update.postpone}>Позже</button>
+        </div>}
         {offline && <div className="notice offline" role="status">
           <WifiOff size={20} />
           <div><strong>Автономный режим</strong>
@@ -207,7 +214,7 @@ export function App({ background }: { background?: string }) {
           <DiagnosticsPage prism={prism} offline={offline} checking={checking} reload={reload}
             blocked={packs.busy || packs.prepared} openPrism={() => navigate("prism")} />
         ) : page === "settings" ? (
-          <SettingsPage showAlerts={showAlerts} />
+          <SettingsPage showAlerts={showAlerts}><LauncherUpdate update={update} blocked={Boolean(packs.busy || packs.prepared || prism.busy || account.action)} /></SettingsPage>
         ) : page === "prism" ? (
           <PrismPage prism={prism} catalog={offline ? undefined : catalog} onOpenError={showOpenError} onRollback={packs.rollback} packBusy={packs.busy} />
         ) : (

@@ -622,3 +622,13 @@ svg { flex-shrink: 0; }
   .diagnostic-stats > div { padding: 12px; }
   .diagnostic-row { flex-wrap: wrap; }
 }
+
+.launcher-update, .launcher-update dialog {
+  padding: 22px; background: var(--surface); color: inherit; box-shadow: var(--panel-shadow);
+}
+.launcher-update { display: grid; gap: 12px; }
+.launcher-update dialog { border: 2px solid var(--accent); }
+.launcher-update dialog::backdrop { background: #110c1bcc; }
+.launcher-update progress { width: 100%; margin-top: 14px; accent-color: var(--accent); }
+.update-notes { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 160px; overflow: auto; }
+.update-banner { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }

@@ -11,7 +11,7 @@ const categories = [
 type Preferences = { muted: string[]; closeToTray: boolean; game: "keep" | "minimize" | "tray" };
 type Desktop = Preferences & { tray: boolean; startup: boolean | null };
 
-export function SettingsPage({ showAlerts }: { showAlerts: boolean }) {
+export function SettingsPage({ showAlerts, children }: { showAlerts: boolean; children: React.ReactNode }) {
   const [data, setData] = useState<Desktop>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
@@ -41,6 +41,7 @@ export function SettingsPage({ showAlerts }: { showAlerts: boolean }) {
 
   return <section className="preferences">
     <h1 tabIndex={-1}>Настройки лаунчера</h1>
+    {children}
     {!isTauri() ? <p>Настройки доступны в настольном приложении.</p> :
       !data && !error && <p>Читаем настройки…</p>}
     {data && <>

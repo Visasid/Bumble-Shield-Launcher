@@ -1,0 +1,7 @@
+{
+  "windows-x86_64-portable": "bumble-shield-launcher.exe",
+  "windows-x86_64-nsis": "bumble-shield-launcher-setup.exe",
+  "linux-x86_64-appimage": "bumble-shield-launcher.AppImage",
+  "darwin-aarch64": "bumble-shield-launcher-arm64.app.tar.gz",
+  "darwin-x86_64": "bumble-shield-launcher-x64.app.tar.gz"
+}
