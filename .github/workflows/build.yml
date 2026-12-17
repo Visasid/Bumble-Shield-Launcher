@@ -3,6 +3,7 @@ name: Desktop builds
 on:
   push:
     branches: [main]
+    paths-ignore: ['releases/**', 'docs/**', '*.md']
   pull_request:
   workflow_dispatch:
 
@@ -87,7 +88,15 @@ jobs:
         if: runner.os == 'macOS' && github.event_name == 'push'
         run: |
           set -euo pipefail
-          app="target/${{ matrix.target }}/release/bundle/macos/Bumble Shield Launcher.app"
+          version=$(node -p 'require("./package.json").version')
+          image=(target/${{ matrix.target }}/release/bundle/dmg/*.dmg)
+          dir=$(mktemp -d)
+          mkdir "$dir/volume"
+          hdiutil attach "${image[0]}" -readonly -nobrowse -mountpoint "$dir/volume"
+          app="$dir/Bumble Shield Launcher.app"
+          ditto "$dir/volume/Bumble Shield Launcher.app" "$app"
+          hdiutil detach "$dir/volume"
+          test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "$version"
           "$app/Contents/MacOS/bumble-shield-launcher" &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
