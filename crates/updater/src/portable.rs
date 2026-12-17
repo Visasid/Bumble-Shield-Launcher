@@ -1,6 +1,13 @@
 //! The old portable process stays alive until the new WebView acknowledges startup.
 use super::Result;
-use std::{env, fs, io::Write, path::Path, process::Command, thread::sleep, time::Duration};
+use std::{
+    env, fs,
+    io::{Read, Write},
+    path::Path,
+    process::Command,
+    thread::sleep,
+    time::Duration,
+};
 
 const PROBE: &str = "BUMBLE_STARTUP_PROBE";
 const PREFIX: &str = ".bumble-update-";
@@ -61,6 +68,24 @@ pub fn install(bytes: &[u8]) -> Result<()> {
     })
 }
 
+// Verify the on-disk copy without allocating a second full executable.
+fn same_file(path: &Path, bytes: &[u8]) -> std::io::Result<bool> {
+    let meta = path.symlink_metadata()?;
+    if !meta.is_file() || meta.len() != bytes.len() as u64 {
+        return Ok(false);
+    }
+    let mut file = fs::File::open(path)?;
+    let mut buffer = [0_u8; 64 * 1024];
+    for chunk in bytes.chunks(buffer.len()) {
+        let block = &mut buffer[..chunk.len()];
+        file.read_exact(block)?;
+        if block != chunk {
+            return Ok(false);
+        }
+    }
+    Ok(file.read(&mut buffer[..1])? == 0)
+}
+
 fn replace(exe: &Path, bytes: &[u8], start: impl FnOnce(&Path) -> bool) -> Result<()> {
     let parent = exe.parent().ok_or("disk")?;
     if !exe.symlink_metadata().is_ok_and(|m| m.is_file()) {
@@ -77,7 +102,7 @@ fn replace(exe: &Path, bytes: &[u8], start: impl FnOnce(&Path) -> bool) -> Resul
         .and_then(|_| file.sync_all())
         .map_err(|_| "disk")?;
     drop(file);
-    if fs::read(&staged).map_err(|_| "disk")? != bytes {
+    if !same_file(&staged, bytes).map_err(|_| "disk")? {
         return Err("disk");
     }
     // Never let a temporary directory destructor remove the only working copy.
@@ -89,7 +114,7 @@ fn replace(exe: &Path, bytes: &[u8], start: impl FnOnce(&Path) -> bool) -> Resul
         let _ = fs::File::create_new(dir.join("accepted"));
         return Ok(());
     }
-    if installed && fs::read(exe).map_err(|_| "recovery")? != bytes {
+    if installed && !same_file(exe, bytes).map_err(|_| "recovery")? {
         return Err("recovery");
     }
     fs::rename(&backup, exe).map_err(|_| "recovery")?;
@@ -102,6 +127,17 @@ fn replace(exe: &Path, bytes: &[u8], start: impl FnOnce(&Path) -> bool) -> Resul
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn check_every_block_and_exact_length() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("copy");
+        let mut bytes = vec![7; 131073];
+        fs::write(&path, &bytes).unwrap();
+        assert!(same_file(&path, &bytes).unwrap());
+        assert!(!same_file(&path, &bytes[..131072]).unwrap());
+        bytes[131072] = 0;
+        assert!(!same_file(&path, &bytes).unwrap());
+    }
     #[test]
     fn failed_start_restores_previous_file() {
         let dir = tempfile::tempdir().unwrap();

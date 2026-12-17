@@ -134,21 +134,32 @@ fn read(dir: &Path, id: &str) -> Option<Vec<u8>> {
     fs::read(path).ok()
 }
 
-pub fn cached(dir: &Path) -> Option<Vec<u8>> {
+// Only decode the image selected for display. Repair rejected files on sync.
+#[derive(Default)]
+pub struct Selection {
+    pub image: Option<Vec<u8>>,
+    pub damaged: Vec<String>,
+}
+
+pub fn cached(dir: &Path) -> Selection {
+    let mut result = Selection::default();
     let mut names = files(dir);
-    if names.is_empty() {
-        return None;
+    if !names.is_empty() {
+        let start = getrandom::u32().unwrap_or_default() as usize % names.len();
+        names.rotate_left(start);
     }
-    let start = getrandom::u32().unwrap_or_default() as usize % names.len();
-    names.rotate_left(start);
-    names
-        .iter()
-        .filter_map(|id| read(dir, id))
-        .find(|bytes| valid(bytes))
+    for id in names {
+        if let Some(bytes) = read(dir, &id).filter(|bytes| valid(bytes)) {
+            result.image = Some(bytes);
+            break;
+        }
+        result.damaged.push(id);
+    }
+    result
 }
 
 impl PortalClient {
-    pub async fn sync_backgrounds(&self, dir: &Path, ready: impl FnOnce(Vec<u8>)) -> Option<()> {
+    pub async fn sync_backgrounds(&self, dir: &Path, damaged: &[String]) -> Option<()> {
         fs::create_dir_all(dir).ok()?;
         let lock = fs::File::options()
             .create(true)
@@ -170,7 +181,7 @@ impl PortalClient {
             }
             _ => return None,
         };
-        self.reconcile(ORIGIN, dir, names, complete, ready).await
+        self.reconcile(ORIGIN, dir, names, complete, damaged).await
     }
 
     async fn reconcile(
@@ -179,15 +190,21 @@ impl PortalClient {
         dir: &Path,
         names: Vec<String>,
         complete: bool,
-        ready: impl FnOnce(Vec<u8>),
+        damaged: &[String],
     ) -> Option<()> {
-        let mut notify = Some(ready);
+        let obsolete: Vec<_> = files(dir)
+            .into_iter()
+            .filter(|id| complete && !names.contains(id))
+            .collect();
         let mut success = true;
         for id in &names {
-            if let Some(bytes) = read(dir, id).filter(|bytes| valid(bytes)) {
-                if let Some(send) = notify.take() {
-                    send(bytes);
-                }
+            // Before pruning the last working wallpaper, fully validate its replacements.
+            if !damaged.contains(id)
+                && dir.join(id).symlink_metadata().is_ok_and(|meta| {
+                    meta.is_file() && (1..=MAX_BYTES as u64).contains(&meta.len())
+                })
+                && (obsolete.is_empty() || read(dir, id).is_some_and(|bytes| valid(&bytes)))
+            {
                 continue;
             }
             let Some(bytes) = self.download(origin, id).await else {
@@ -197,19 +214,12 @@ impl PortalClient {
             let mut tmp = tempfile::NamedTempFile::new_in(dir).ok()?;
             tmp.write_all(&bytes).ok()?;
             tmp.persist(dir.join(id)).ok()?;
-            if let Some(send) = notify.take() {
-                send(bytes);
-            }
         }
         if !success {
             return None;
         }
-        if complete {
-            for id in files(dir) {
-                if !names.contains(&id) {
-                    fs::remove_file(dir.join(id)).ok()?;
-                }
-            }
+        for id in obsolete {
+            fs::remove_file(dir.join(id)).ok()?;
         }
         Some(())
     }
@@ -239,6 +249,15 @@ mod cache_tests {
 
     const OLD: &str = "5aeda630-0979-4f35-a4b0-dcf2ecd68cb5";
     const NEW: &str = "af599a56-1376-4321-a6a2-7f420d695b75";
+
+    #[test]
+    fn startup_skips_damaged_wallpaper_and_marks_it_for_repair() {
+        let temp = tempfile::tempdir().unwrap();
+        fs::write(temp.path().join(OLD), b"broken").unwrap();
+        let selected = cached(temp.path());
+        assert!(selected.image.is_none());
+        assert_eq!(selected.damaged, [OLD]);
+    }
 
     #[test]
     fn rejects_partial_or_unsafe_lists() {
@@ -290,27 +309,25 @@ mod cache_tests {
             }
         });
         assert!(client
-            .reconcile(&origin, dir, vec![NEW.into()], true, |_| panic!())
+            .reconcile(&origin, dir, vec![NEW.into()], true, &[])
             .await
             .is_none());
         assert_eq!(files(dir), [OLD]);
         client
-            .reconcile(&origin, dir, vec![NEW.into()], false, |b| {
-                assert_eq!(b, bytes)
-            })
+            .reconcile(&origin, dir, vec![NEW.into()], false, &[])
             .await
             .unwrap();
         handle.await.unwrap();
         assert_eq!(files(dir).len(), 2);
         // No server left: an unchanged file must not be fetched again.
         client
-            .reconcile(&origin, dir, vec![NEW.into()], true, |_| {})
+            .reconcile(&origin, dir, vec![NEW.into()], true, &[])
             .await
             .unwrap();
         assert_eq!(files(dir), [NEW]);
-        assert_eq!(cached(dir), Some(bytes));
+        assert_eq!(cached(dir).image, Some(bytes));
         client
-            .reconcile(&origin, dir, vec![], true, |_| {})
+            .reconcile(&origin, dir, vec![], true, &[])
             .await
             .unwrap();
         assert!(files(dir).is_empty());

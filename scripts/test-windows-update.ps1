@@ -1,6 +1,15 @@
-﻿# Use Windows accessibility APIs on disposable GitHub-hosted runners only.
+﻿param([string]$Candidate)
+# Use Windows accessibility APIs on disposable GitHub-hosted runners only.
 $ErrorActionPreference = 'Stop'
 if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Hosted runner required' }
+$runtime = "${env:ProgramFiles(x86)}\Microsoft\EdgeWebView\Application"
+if (!(Test-Path "$runtime\*\msedgewebview2.exe")) {
+  Invoke-WebRequest -UseBasicParsing "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile "$env:RUNNER_TEMP\webview.exe"
+  $signature = Get-AuthenticodeSignature "$env:RUNNER_TEMP\webview.exe"
+  if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation,') {throw 'Invalid WebView2 installer signature'}
+  Start-Process "$env:RUNNER_TEMP\webview.exe" -ArgumentList '/silent /install' -Wait
+}
+Get-ChildItem "$runtime\*\msedgewebview2.exe" | Select-Object FullName
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
 $versions = @(Get-ChildItem releases -Directory | Where-Object Name -Match '^v\d+\.\d+\.\d+$' | Sort-Object { [version]$_.Name.Substring(1) })
 $from = $versions[-2].Name
@@ -39,8 +48,13 @@ function Wait-Element($process, $label, $click) {
     $items | ForEach-Object { $_.Current.Name } | Select-Object -First 40
     throw "Missing $label"
 }
-Invoke-WebRequest -UseBasicParsing "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$from/$file" -OutFile $exe
-Assert-LauncherHash $from
+if ($Candidate) {
+    $exe = (Resolve-Path -LiteralPath $Candidate).Path
+    $from = 'v' + (Get-Content -Raw package.json | ConvertFrom-Json).version
+} else {
+    Invoke-WebRequest -UseBasicParsing "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$from/$file" -OutFile $exe
+    Assert-LauncherHash $from
+}
 $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $folder.FullName 'profile'
 $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--force-renderer-accessibility'
 $watch = [Diagnostics.Stopwatch]::StartNew()
@@ -49,6 +63,11 @@ try {
     Wait-Element $app $from.Substring(1) $false
     Write-Host "First UI ready in $($watch.ElapsedMilliseconds) ms"
     Wait-Element $app 'Настройки' $true
+    if ($Candidate) {
+        Wait-Element $app 'Обновление лаунчера' $false
+        Write-Host "Main process working set bytes $($app.WorkingSet64)"
+        return
+    }
     Wait-Element $app $to.Substring(1) $false
     Wait-Element $app 'Обновить и перезапустить' $true
     if (!$app.WaitForExit(120000) -or $app.ExitCode -ne 0) { throw 'Previous process failed to exit' }

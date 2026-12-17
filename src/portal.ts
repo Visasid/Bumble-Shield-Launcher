@@ -98,7 +98,7 @@ export async function readPlayer(nick: string): Promise<PlayerProfile> {
 export async function readHeroBackground() {
   if (isTauri()) {
     const bytes = await invoke<ArrayBuffer>("read_hero_background");
-    return URL.createObjectURL(new Blob([bytes]));
+    return bytes.byteLength ? URL.createObjectURL(new Blob([bytes])) : null;
   }
   const path = await previewBackground();
   return path && /^\/backgrounds\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(path) ? site + path : null;

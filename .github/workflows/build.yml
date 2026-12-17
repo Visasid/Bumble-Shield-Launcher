@@ -69,6 +69,31 @@ jobs:
       - run: cargo fmt --all -- --check
       - run: cargo test --locked -p bumble-portal -p bumble-prism -p bumble-distribution -p bumble-updater --target ${{ matrix.target }}
       - run: npm run tauri -- build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
+      - name: Test portable and installed Windows application
+        if: runner.os == 'Windows' && github.event_name == 'push'
+        shell: powershell
+        timeout-minutes: 6
+        run: |
+          $root = "target/${{ matrix.target }}/release"
+          ./scripts/test-windows-update.ps1 -Candidate "$root/bumble-shield-launcher.exe"
+          $installer = Get-ChildItem "$root/bundle/nsis/*.exe" | Select-Object -First 1
+          $destination = Join-Path $env:RUNNER_TEMP 'Bumble Shield Launcher'
+          $install = Start-Process $installer.FullName -ArgumentList "/S /D=$destination" -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "NSIS installation failed" }
+          ./scripts/test-windows-update.ps1 -Candidate "$destination/bumble-shield-launcher.exe"
+          Start-Process "$destination/uninstall.exe" -ArgumentList '/S' -Wait
+          if (Test-Path "$destination/bumble-shield-launcher.exe") { throw "NSIS removal failed" }
+      - name: Start the bundled macOS application
+        if: runner.os == 'macOS' && github.event_name == 'push'
+        run: |
+          set -euo pipefail
+          app="target/${{ matrix.target }}/release/bundle/macos/Bumble Shield Launcher.app"
+          "$app/Contents/MacOS/bumble-shield-launcher" &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          sleep 12
+          ps -p "$pid" -o pid,etime,rss,comm
+          kill -0 "$pid"
       - name: Verify the two Linux installers
         if: runner.os == 'Linux'
         run: |

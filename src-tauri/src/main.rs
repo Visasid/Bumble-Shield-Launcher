@@ -20,27 +20,17 @@ async fn read_hero_background(app: tauri::AppHandle) -> Result<tauri::ipc::Respo
         .map_err(|_| ())?
         .join("backgrounds");
     let portal = app.state::<PortalClient>().inner().clone();
-    let (send, receive) = tokio::sync::oneshot::channel();
+    let local = dir.clone();
+    let selected =
+        tauri::async_runtime::spawn_blocking(move || bumble_portal::background::cached(&local))
+            .await
+            .unwrap_or_default();
     tauri::async_runtime::spawn(async move {
-        let local = dir.clone();
-        let cache =
-            tauri::async_runtime::spawn_blocking(move || bumble_portal::background::cached(&local))
-                .await
-                .ok()
-                .flatten();
-        let mut sender = Some(send);
-        if let Some(bytes) = cache {
-            let _ = sender.take().unwrap().send(bytes);
-        }
-        portal
-            .sync_backgrounds(&dir, move |bytes| {
-                if let Some(send) = sender {
-                    let _ = send.send(bytes);
-                }
-            })
-            .await;
+        portal.sync_backgrounds(&dir, &selected.damaged).await;
     });
-    receive.await.map(tauri::ipc::Response::new).map_err(|_| ())
+    Ok(tauri::ipc::Response::new(
+        selected.image.unwrap_or_default(),
+    ))
 }
 
 #[tauri::command]

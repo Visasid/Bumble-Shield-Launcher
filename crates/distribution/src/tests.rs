@@ -450,3 +450,146 @@ fn audit_distinguishes_custom_settings_from_damage_and_preserves_every_file() {
     local.previous.as_mut().unwrap().release_id = 7;
     assert_eq!(release.audit(&local).unwrap_err(), Error::ContextChanged);
 }
+
+#[tokio::test]
+#[ignore = "downloads SMP v2 (~301 MB) and needs the two published manifests"]
+async fn smp_v2_to_v3_and_rollback() {
+    use bumble_prism::{Location, ManagedRelease, Manager};
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let data = root.join("Prism");
+    fs::create_dir_all(data.join("instances")).unwrap();
+    let settings = root.join("prism.json");
+    let manager = Manager::new(settings.clone());
+    // Discovery only. Neither Minecraft nor any downloaded jar is executed.
+    manager
+        .choose(Location::Executable, std::env::current_exe().unwrap())
+        .unwrap();
+    manager.choose(Location::DataDir, data).unwrap();
+    let cancel = AtomicBool::new(false);
+    let mut previous = None;
+    for (id, hash) in [
+        (
+            4,
+            "b675436bba3b47a543fdcb3e6b24d31d7873385e2d22f019d28682e1cd3d26a9",
+        ),
+        (
+            9,
+            "b40334f580d9023e14e1239664373f699542ac85ed10ae9fad9e94f81a7a2c05",
+        ),
+    ] {
+        let cache = root.join(format!("cache-{id}"));
+        let dist = Distributor::new(cache.clone()).unwrap();
+        let mut r = release();
+        r.channel = bumble_portal::Channel::Eternal;
+        r.season_id = Some("eternal".into());
+        r.id = id;
+        r.manifest_url = Some(format!("/api/v1/manifests/{id}/standard/{hash}.json"));
+        let verified = dist.manifest(&r, Variant::Standard).await.unwrap();
+        let m = verified.manifest();
+        if id == 4 {
+            if let Some(seed) = std::env::var_os("BS_TEST_SEED") {
+                fs::create_dir(&cache).unwrap();
+                for f in &m.files {
+                    let path = Path::new(&seed).join(&f.sha256);
+                    if matches_hash(&path, f).unwrap_or(false) {
+                        fs::copy(path, cache.join(&f.sha256)).unwrap();
+                    }
+                }
+            }
+        }
+        let target = manager
+            .install_target(
+                m.channel,
+                m.variant_id,
+                &m.minecraft_version,
+                (&m.loader.uid, &m.loader.version),
+            )
+            .unwrap();
+        let mut plan = dist.plan(target, verified, &cancel).unwrap();
+        dist.prepare_patch(&mut plan, &mut r, &cancel)
+            .await
+            .unwrap();
+        eprintln!("SMP #{id} {:?}", plan.summary());
+        if id == 9 {
+            assert!(plan.summary.in_place);
+            assert_eq!(
+                (
+                    plan.summary.download_bytes,
+                    plan.summary.removed,
+                    plan.summary.reuse_files
+                ),
+                (0, 1, 67)
+            );
+            manager.require_idle(&plan.target).unwrap();
+        }
+        let mut network = 0;
+        let path = dist
+            .install(&plan, "SMP", &cancel, |p| network = p.network_bytes)
+            .await
+            .unwrap();
+        let m = plan.release.manifest();
+        for f in &m.files {
+            assert!(matches_hash(&path.join("minecraft").join(&f.path), f).unwrap());
+        }
+        let binding = Binding {
+            channel: m.channel,
+            variant: m.variant_id,
+            release_id: id,
+            data_dir: plan.target.data_dir.clone(),
+            instance_path: path.clone(),
+            managed_release: Some(ManagedRelease {
+                pack_id: m.pack_id.clone(),
+                sequence: m.sequence,
+                manifest_hash: hash.into(),
+            }),
+        };
+        let personal = [
+            "saves/world/level.dat",
+            "config/player.toml",
+            "mods/extra.jar",
+            "options.txt",
+        ];
+        let obsolete = "minecraft/mods/litematica-fabric-26.3-0.29.1.jar";
+        if id == 4 {
+            manager
+                .register_managed(&path, &plan.target, binding)
+                .unwrap();
+            for f in personal {
+                let file = path.join("minecraft").join(f);
+                fs::create_dir_all(file.parent().unwrap()).unwrap();
+                fs::File::create_new(file)
+                    .unwrap()
+                    .write_all(b"test")
+                    .unwrap();
+            }
+            assert!(path.join(obsolete).exists());
+            previous = Some(path);
+        } else {
+            assert_eq!(network, 0);
+            plan.check_source(&cancel).unwrap();
+            manager.publish_patch(&plan.target, binding).unwrap();
+            let path = previous.as_ref().unwrap();
+            assert!(!path.join(obsolete).exists());
+            for f in personal {
+                assert_eq!(fs::read(path.join("minecraft").join(f)).unwrap(), b"test");
+            }
+            let after_restart = Manager::new(settings.clone());
+            after_restart
+                .rollback_pack(m.channel, m.variant_id)
+                .unwrap();
+            let restored = after_restart
+                .install_target(
+                    m.channel,
+                    m.variant_id,
+                    &m.minecraft_version,
+                    (&m.loader.uid, &m.loader.version),
+                )
+                .unwrap()
+                .previous
+                .unwrap();
+            assert_eq!(restored.release_id, 4);
+            assert!(restored.instance_path.join(obsolete).is_file());
+        }
+    }
+}

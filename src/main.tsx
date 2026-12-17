@@ -9,14 +9,23 @@ async function preload() {
   if (!url) return;
   const image = new Image();
   image.src = url;
-  await image.decode();
+  try {
+    await image.decode();
+  } catch {
+    if (url.startsWith("blob:")) URL.revokeObjectURL(url);
+    return;
+  }
   return url;
 }
 
-// Pin the first frame for this session, even if a slow download finishes later.
+// Keep a single background for the session, including when local decoding is slow.
+const ready = preload().catch(() => undefined);
 void Promise.race([
-  preload().catch(() => undefined),
-  new Promise<undefined>((resolve) => setTimeout(resolve, 2200)),
+  ready,
+  new Promise<undefined>((resolve) => setTimeout(resolve, 800)),
 ]).then((background) => {
+  if (!background) void ready.then(url => {
+    if (url?.startsWith("blob:")) URL.revokeObjectURL(url);
+  });
   createRoot(document.getElementById("root")!).render(<App background={background} />);
 });

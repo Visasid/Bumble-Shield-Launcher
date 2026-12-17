@@ -93,6 +93,10 @@ async fn fetch(url: &str, limit: u64, mut progress: impl FnMut(u64)) -> Result<V
         return Err("invalid");
     }
     let mut bytes = Vec::new();
+    // The artifact limit is its exact signed length. Metadata has small fixed caps.
+    bytes
+        .try_reserve_exact(limit as usize)
+        .map_err(|_| "memory")?;
     let mut reported = 0;
     while let Some(chunk) = response.chunk().await.map_err(|_| "network")? {
         let len = bytes.len() as u64 + chunk.len() as u64;
