@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/smoke.yml', 'scripts/test-windows-update.mjs']
+    paths: ['.github/workflows/smoke.yml', 'scripts/test-windows-update.ps1']
 permissions:
   contents: read
 jobs:
@@ -14,10 +14,19 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
-        with:
-          node-version: '24'
-      - run: node scripts/test-windows-update.mjs
+      - name: Check the system WebView2 runtime
+        shell: pwsh
+        run: |
+          $runtime = "${env:ProgramFiles(x86)}\Microsoft\EdgeWebView\Application"
+          if (!(Test-Path "$runtime\*\msedgewebview2.exe")) {
+            Invoke-WebRequest "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile "$env:RUNNER_TEMP\webview.exe"
+            $signature = Get-AuthenticodeSignature "$env:RUNNER_TEMP\webview.exe"
+            if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation,') {throw 'Invalid WebView2 installer signature'}
+            Start-Process "$env:RUNNER_TEMP\webview.exe" -ArgumentList '/silent /install' -Wait
+          }
+          Get-ChildItem "$runtime\*\msedgewebview2.exe" | Select-Object FullName
+      - shell: powershell
+        run: ./scripts/test-windows-update.ps1
   mac:
     strategy:
       fail-fast: false
