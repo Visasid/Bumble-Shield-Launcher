@@ -1,0 +1,59 @@
+name: Published desktop smoke tests
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/smoke.yml', 'scripts/test-windows-update.mjs']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+      - run: node scripts/test-windows-update.mjs
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            arch: arm64
+          - os: macos-15-intel
+            arch: x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Verify, mount, copy and start the published app
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          version=$(node -p 'require("./package.json").version')
+          if [[ ! -f releases/v$version/SHA256SUMS ]]; then version=0.7.2; fi
+          checks="$PWD/releases/v$version/SHA256SUMS"
+          cd "$(mktemp -d)"
+          file="bumble-shield-launcher-$ARCH.dmg"
+          curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/v$version/$file" -o "$file"
+          grep -F "  $file" "$checks" | shasum -a 256 -c -
+          mkdir volume
+          hdiutil attach "$file" -readonly -nobrowse -mountpoint "$PWD/volume"
+          app="Bumble Shield Launcher.app"
+          ditto "volume/$app" "$app"
+          hdiutil detach "$PWD/volume"
+          test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "$version"
+          "$app/Contents/MacOS/bumble-shield-launcher" &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          sleep 12
+          ps -p "$pid" -o pid,etime,rss,comm
+          kill -0 "$pid"
