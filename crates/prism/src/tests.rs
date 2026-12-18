@@ -101,9 +101,15 @@ fn preserves_bindings_across_restart_without_editing_instances() {
     );
 }
 
+// A concurrent fork can briefly inherit the writable descriptor for the fake
+// Prism script. Linux then refuses to exec it with ETXTBSY.
+#[cfg(unix)]
+static PROCESS_TEST: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 #[test]
 #[cfg(unix)]
 fn dispatches_import_and_launch_as_separate_os_arguments() {
+    let _guard = PROCESS_TEST.lock().unwrap();
     let (temporary, executable, first, mut manager) = fixture();
     let argv = temporary.path().join("argv");
     fs::write(&executable, "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$(dirname \"$0\")/argv-tmp\"\nmv \"$(dirname \"$0\")/argv-tmp\" \"$(dirname \"$0\")/argv\"\n").unwrap();
@@ -144,6 +150,7 @@ fn wait_for_args(path: &Path) -> String {
 #[test]
 #[cfg(target_os = "linux")]
 fn observes_a_process_in_the_actual_game_directory() {
+    let _guard = PROCESS_TEST.lock().unwrap();
     let (temporary, _, first, mut manager) = fixture();
     let java = temporary.path().join("java");
     std::os::unix::fs::symlink("/bin/sleep", &java).unwrap();
