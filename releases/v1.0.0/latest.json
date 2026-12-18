@@ -1,0 +1,37 @@
+{
+  "version": "1.0.0",
+  "notes": "Первый стабильный выпуск. Главная открывается без ожидания загрузки обоев с сайта. Повреждённые фоны автоматически скачиваются заново. Проверка обновлений отдельного EXE требует меньше памяти.",
+  "pub_date": "2026-12-18T00:07:27.591Z",
+  "platforms": {
+    "windows-x86_64-portable": {
+      "url": "https://github.com/Visasid/Bumble-Shield-Launcher/releases/download/v1.0.0/bumble-shield-launcher.exe",
+      "size": 20734976,
+      "sha256": "d6bb1ac6238bc978d9fd84937457c6c6c10c70215118ffc30d0572f57143d8d8",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUdzdvdlg2NUlvaGtNNm5SSXpPT1FQc2JhaFlFTkZocDZzT1UrdEVnc2pVclp2dGttV3psNi96Y1c0UmFWWVprL0hCWXB6MWY2WVFEYjVvT3FIOTM2QjFlc3JWdE1JMWc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTUyNDQ3CWZpbGU6YnVtYmxlLXNoaWVsZC1sYXVuY2hlci5leGUJdmVyc2lvbjoxLjAuMApGd0lkLzV6V0xPTXFtVmd5YU5YV3ZnSzRwb2xaMlJrWExYM0huZnpWQkZLVWZnMVZzQVZkNndhNGl5U3RJaDBPaWduejVkbEljNm5wVU1CSjFSTG9BZz09Cg=="
+    },
+    "windows-x86_64-nsis": {
+      "url": "https://github.com/Visasid/Bumble-Shield-Launcher/releases/download/v1.0.0/bumble-shield-launcher-setup.exe",
+      "size": 5261017,
+      "sha256": "2a6d61a1f3e4eca5f60316d4356b224da876642d77ebe777faf5c06288662bfd",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUdzdvdlg2NUlvaGxmVnVGNzRyczk1ZG1FeWVETUtZajduUyttZUg3NzJYUGxFNmZhSTVPLys4aTN2MGhvcnVLTm1SNWZwazNiNy9ZbU1yM1hVTXdlTm5GRGpsUTMwNEEwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTUyNDQ4CWZpbGU6YnVtYmxlLXNoaWVsZC1sYXVuY2hlci1zZXR1cC5leGUJdmVyc2lvbjoxLjAuMAoyUWxsWnU1WkpXZy96dW9vWmRrN0NET2hrWGMwNDBUQThqRFVSRDRRdmpHNWZxZUg0TjV4RUtXbGFRdUZiWVFSUUxsYUM4eDJBZS9udllTOHlUTUVDQT09Cg=="
+    },
+    "linux-x86_64-appimage": {
+      "url": "https://github.com/Visasid/Bumble-Shield-Launcher/releases/download/v1.0.0/bumble-shield-launcher.AppImage",
+      "size": 88525304,
+      "sha256": "259aca3a33a1abf644f53033f82aa537e4b7bf42979110f1ea6e232d9350c3b4",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUdzdvdlg2NUlvaG1jazExdXoyWEFrUGh6S0hqd0ZoV2lrdzVaK0M3aHh5dlU3R2VVV3o2d25EcEtqN2tiYlI2ZnN2YnpiNENwSXRiYzAvaFZjOUpQS0poQWpGRlhiZEFFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTUyNDQ5CWZpbGU6YnVtYmxlLXNoaWVsZC1sYXVuY2hlci5BcHBJbWFnZQl2ZXJzaW9uOjEuMC4wCk1rZDZJZ1RabXJpSkVEZTFUVDZVTVlDUlorcWJ3RXdhZzNvRitLUVIzYTk3V2Q2eVliSWJTWk03NWVIOHN1VXgyWEcxeUVpcC9PeGpjWSt0bGVUK0RnPT0K"
+    },
+    "darwin-aarch64": {
+      "url": "https://github.com/Visasid/Bumble-Shield-Launcher/releases/download/v1.0.0/bumble-shield-launcher-arm64.app.tar.gz",
+      "size": 7923499,
+      "sha256": "fb9d66b3ad7f9bf06d05681ed40b1368dda2d9070dd023e8ddd25836ef372216",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUdzdvdlg2NUlvaG1MRkVyeHI3MWlJK21VZDdnY2xpY2VrMkMrTWhFY3gvLytPalREUDd5Mm9Cd0Q5aVl2RlVza3dKOVlIS2c2ZldCbmR0TFBUOTl0TURkVk9zbXd4WlE0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTUyNDQ5CWZpbGU6YnVtYmxlLXNoaWVsZC1sYXVuY2hlci1hcm02NC5hcHAudGFyLmd6CXZlcnNpb246MS4wLjAKSW5oa3htRHF4OWpBOEVGL2x2UUF0VVhucTdWZ1pwYmFTdi9FK0U2VGlHUktoZTdXL0pJTXFOTDBnNzJkQmJFZUt4L1d4azE4SmJoaWxHLzJ4Nm1sQVE9PQo="
+    },
+    "darwin-x86_64": {
+      "url": "https://github.com/Visasid/Bumble-Shield-Launcher/releases/download/v1.0.0/bumble-shield-launcher-x64.app.tar.gz",
+      "size": 8160895,
+      "sha256": "27d63f9a8bba1dcda2043c6da6253b2be4870b9f17d37c63e22eda1ddc27f2a7",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUdzdvdlg2NUlvaG5LTmdxTmdZc21kcllCMmM3K3BtSEFpaUhLSTcvbzBaczhiZUxOOHVodDVNNFUvZFRVdEgzWGY3ZlJ0WWtvT2ZoMlFtQmcvUHJWYUdnNjBXcUk1SmdFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTUyNDUwCWZpbGU6YnVtYmxlLXNoaWVsZC1sYXVuY2hlci14NjQuYXBwLnRhci5negl2ZXJzaW9uOjEuMC4wCmlGa0dzazBDSU43cHJaT2lLNVh2RGhFemdHYjJKemIvczNKek1RKzJYenF3bFIvYTlqalh1c2ptSTdqYllKVURFZ2g1cjEyd01MMkJUUFRiTVM4ZUN3PT0K"
+    }
+  }
+}
